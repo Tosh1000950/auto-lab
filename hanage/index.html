@@ -1147,6 +1147,7 @@ $("titleBtn").addEventListener("click", () => {
   els.overlay.classList.remove("show");
   $("startOverlay").classList.add("show");
   renderRanking();
+  fetchOnlineRanking();
   newGame();
 });
 $("verNormal").addEventListener("click", () => { location.search = "?v=normal"; });
