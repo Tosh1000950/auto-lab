@@ -210,7 +210,7 @@ footer a{color:var(--acc)}
       <p><b>引く速さ</b>：理想の速さがある。速すぎてもゆっくり過ぎても出血リスクや痛みが増える。引いている間の速度ゲージ、緑ゾーンを狙おう（ゆっくり側は少し広め）。掴んだ毛は離すと放せるので、本数の調整もできる。</p>
       <p><b>出血・悶絶・病院</b>：たくさん掴むほど高得点だが、痛みと出血率が上がる。出血・悶絶でポット半減＋倍率リセット。鼻血を3回出すと病院送りでゲーム終了。鼻HPが0になっても終了で、その時はポットが消えて確定スコアだけが残る。自分で「終了して記録」すればポットも確定して終われる。</p>
       <p><b>毛の種類</b>：普通／太い（高得点だが痛い）／白（高得点で痛み少なめ）／金（レアで超高得点）。掴んだ時に予想得点と出血率が出るので、引く前に判断できる。</p>
-      <p><b>チャンスゾーンあり</b>：鼻毛抜きに成功すると、一定確率でチャンスゾーンである鼻毛チャンスに移行する。鼻毛チャンスからスーパー鼻毛チャンス、スーパー鼻毛チャンスからハイパー鼻毛チャンスに移行することがある。各チャンスゾーンは高得点の毛が多い、全部高得点の毛になるなど、高得点を狙うチャンスになる。上位のゾーンほど痛みも軽くなる。各ゾーンには毎回継続抽選があり、出血すると連チャン強制終了。スーパー中やハイパー中は運が良いと「スッキリ！！」でムズムズが全リセットされる。</p>
+      <p><b>チャンスゾーンあり</b>：鼻毛抜きに成功すると、一定確率でチャンスゾーンである鼻毛チャンスに移行する。鼻毛チャンスからスーパー鼻毛チャンス、スーパー鼻毛チャンスからハイパー鼻毛チャンスに移行することがある。各チャンスゾーンは高得点の毛が多い、全部高得点の毛になるなど、高得点を狙うチャンスになる。上位のゾーンほど痛みも軽くなる。各ゾーンには毎回継続抽選があり、うまく抜くほど昇格しやすく、雑な抜き方だと降格しやすい。出血すると連チャン強制終了。スーパー中やハイパー中は運が良いと「スッキリ！！」でムズムズが全リセットされる。</p>
       <p><b>気持ちいぃ〜（ジャスト）</b>：ノルマ本数ピッタリを掴んで、速度ゲージの黄色ゾーン（緑の中のシビアな範囲）で抜くとジャスト判定。チャンスゾーン中ならゾーン昇格が確定し、通常時ならチャンスゾーン突入が確定する。ハイパー中にジャストすると<b>ヘブン状態</b>へ。カウントダウンのあと5秒間、虹色の鼻毛を無敵で抜きまくれる（倍率は乗らず、そのままポットに加算。終わるとハイパーに戻る）。</p>
       <p><b>ランキング</b>：記録すると全プレイヤー共通のランキングに入る。通常版とチャンスゾーンありは別ランキング（チャンスゾーンありの方が高得点が出やすいため）。</p>
     </div>
@@ -638,13 +638,22 @@ function heavenTick(now) {
     }
   }
 }
-function modeTransition(pulledGold) {
+function pullQuality(speed, n, need) {
+  // 抜き方の質 0..1: 速度が理想に近く、本数がノルマ付近だと高い
+  const speedScore = Math.exp(-Math.pow((speed - IDEAL_SPEED) / 320, 2));
+  const ratio = n / Math.max(1, need);
+  const countScore = Math.exp(-Math.pow((ratio - 1.15) / 0.85, 2));
+  return Math.max(0, Math.min(1, speedScore * 0.6 + countScore * 0.4));
+}
+function modeTransition(pulledGold, quality = 0.5) {
+  const upMul = 0.5 + quality;        // 質が高いほど昇格しやすい (0.5-1.5倍)
+  const fallMul = 1.6 - quality;      // 質が低いほど降格しやすい (0.6-1.6倍)
   if (!CHANCE_VER) return;
   if (S.mode === "normal") {
-    if (Math.random() < 0.06 + S.streak * 0.01) setMode("chance");
+    if (Math.random() < (0.06 + S.streak * 0.01) * upMul) setMode("chance");
   } else if (S.mode === "chance") {
-    if (Math.random() < 0.12) setMode("super");
-    else if (Math.random() < 0.22) {
+    if (Math.random() < 0.12 * upMul) setMode("super");
+    else if (Math.random() < 0.22 * fallMul) {
       addPopup(360, 210, "継続…！？", "#42a5f5", 44);
       setTimeout(() => endMode("fall"), 650);
     } else { addPopup(360, 210, "継続…！？", "#42a5f5", 44);
@@ -658,7 +667,7 @@ function modeTransition(pulledGold) {
       sfx.fanfare(10); burst(360, 250, 60);
     }
     if (S.goldInSuper >= 5) setMode("hyper");
-    else if (Math.random() < 0.12) {
+    else if (Math.random() < 0.12 * fallMul) {
       addPopup(360, 210, "継続…！？", "#ff7043", 44);
       setTimeout(() => endMode("fall"), 650);
     } else { addPopup(360, 210, "継続…！？", "#ff7043", 44);
@@ -669,7 +678,7 @@ function modeTransition(pulledGold) {
       flash("#5ee08a", 600); addPopup(360, 150, "スッキリ！！", "#5ee08a", 68);
       sfx.fanfare(10); burst(360, 250, 60);
     }
-    if (Math.random() < 0.10) {
+    if (Math.random() < 0.10 * fallMul) {
       addPopup(360, 210, "継続…！？", "#ff4081", 44);
       setTimeout(() => endMode("fall"), 650);
     } else { addPopup(360, 210, "継続…！？", "#ff4081", 44);
@@ -805,7 +814,7 @@ function resolvePull(speed) {
       else if (S.mode === "chance") setMode("super");
       else setMode("chance");
     } else {
-      modeTransition(hs.filter(h => h.type === "gold").length);
+      modeTransition(hs.filter(h => h.type === "gold").length, pullQuality(speed, n, need));
     }
   }
   updateHUD();
