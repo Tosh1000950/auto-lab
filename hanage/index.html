@@ -110,6 +110,16 @@ ol.rank .meta{color:var(--sub);font-size:.72rem}
 .sheet .row{display:flex;gap:8px}
 .sheet .row button{flex:1}
 #recordBtn{background:linear-gradient(180deg,#ffe066,#ffb703);color:#3a2400;box-shadow:0 4px 0 #9a6a00}
+#resultRankWrap{margin-top:12px;text-align:left}
+#resultRankWrap h3{margin:0 0 6px;font-size:15px;text-align:center}
+#resultRank{max-height:240px;overflow-y:auto;margin:0;padding:0;list-style:none}
+#resultRank li{display:flex;gap:8px;align-items:center;padding:4px 8px;border-radius:8px;font-size:14px}
+#resultRank li.me{background:rgba(255,210,63,.25);outline:1px solid #ffd23f;font-weight:700}
+#resultRank .no{min-width:44px;text-align:right}
+#resultRank .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#resultRank .meta{opacity:.75;font-size:12px}
+#resultRank .sc{font-weight:700}
+#resultRank .sep{text-align:center;opacity:.6;padding:2px}
 #shareBtn{background:#000;color:#fff;border:1px solid #444}
 #againBtn{background:var(--card2);color:var(--ink);border:1px solid var(--line);width:100%;margin-top:8px}
 @media (max-height:1000px){
@@ -215,6 +225,10 @@ footer a{color:var(--acc)}
       <button id="recordBtn">🏆 記録する</button>
       <button id="shareBtn">𝕏 で自慢する</button>
     </div>
+    <div id="resultRankWrap" hidden>
+      <h3 id="resultRankTitle">🏆 みんなのランキング</h3>
+      <ol id="resultRank"></ol>
+    </div>
     <button id="againBtn">もう一回やる</button>
     <button id="titleBtn">タイトルへ戻る</button>
   </div>
@@ -253,6 +267,7 @@ const els = {
   hpFill: $("hpFill"), hpNum: $("hpNum"), hpLab: $("hpLab"), irrFill: $("irrFill"), irrNum: $("irrNum"),
   risk: $("riskBox"), bankBtn: $("bankBtn"), endBtn: $("endBtn"),
   rankList: $("rankList"), rankEmpty: $("rankEmpty"), rankTitle: $("rankTitle"), best: $("bestVal"),
+  resultRankWrap: $("resultRankWrap"), resultRank: $("resultRank"), resultRankTitle: $("resultRankTitle"),
   overlay: $("overOverlay"), overTitle: $("overTitle"), modeBanner: $("modeBanner"),
   finalScore: $("finalScore"), finalStats: $("finalStats"), name: $("nameInput"),
 };
@@ -739,6 +754,7 @@ function gameOver(voluntary) {
   S.mood = voluntary ? "happy" : "bleed"; S.moodUntil = performance.now() + 3000;
   sfx.over();
   updateHUD();
+  els.resultRankWrap.hidden = true;
   els.overTitle.textContent = S.hospital ? "🚑 病院へ運ばれた…" : voluntary ? "お疲れさま、鼻！" : "鼻、限界…！";
   els.finalScore.textContent = fmt(S.bank) + " 点";
   els.finalStats.innerHTML =
@@ -783,6 +799,36 @@ async function fetchOnlineRanking() {
     renderRankingList(scores.slice(0, 10), "🏆 ランキング（みんなの記録）");
   } catch { renderRanking(); }
 }
+function renderResultRanking(scores, myRank, myEntry) {
+  const TOP = 20;
+  els.resultRankWrap.hidden = false;
+  els.resultRankTitle.textContent = myRank
+    ? `🏆 みんなのランキング（あなたは ${myRank}位）`
+    : "🏆 みんなのランキング";
+  els.resultRank.innerHTML = "";
+  const addRow = (r, i, me) => {
+    const li = document.createElement("li");
+    if (me) li.className = "me";
+    const medal = ["🥇", "🥈", "🥉"][i] || (i + 1) + "位";
+    li.innerHTML = `<span class="no">${medal}</span><span class="nm"></span>` +
+      `<span class="meta">${r.pulls ? r.pulls + "回目・" : ""}×${fmt(r.maxMult)}</span><span class="sc">${fmt(r.score)}点</span>`;
+    li.querySelector(".nm").textContent = r.name + (me ? "（あなた）" : "");
+    els.resultRank.appendChild(li);
+    return li;
+  };
+  let myLi = null;
+  scores.slice(0, TOP).forEach((r, i) => {
+    const li = addRow(r, i, myRank === i + 1);
+    if (myRank === i + 1) myLi = li;
+  });
+  if (myRank && myRank > TOP && myEntry) {
+    const sep = document.createElement("li");
+    sep.className = "sep"; sep.textContent = "⋮";
+    els.resultRank.appendChild(sep);
+    myLi = addRow(myEntry, myRank - 1, true);
+  }
+  if (myLi) myLi.scrollIntoView({ block: "center" });
+}
 async function postOnlineScore(name) {
   try {
     const res = await fetch(RANKING_API, {
@@ -794,7 +840,15 @@ async function postOnlineScore(name) {
     const { rank, scores } = await res.json();
     renderRankingList(scores.slice(0, 10), "🏆 ランキング（みんなの記録）");
     if (rank) $("recordBtn").textContent = `✅ みんなのランキング ${rank}位に記録！`;
-  } catch { /* オフライン等は端末内記録のみ */ }
+    renderResultRanking(scores, rank,
+      { name, score: S.bank, maxMult: S.stats.maxMult, pulls: S.pullCount });
+  } catch {
+    // オフライン等: 端末内ランキングを表示
+    const list = loadRanking();
+    const myRank = list.findIndex(r => r.score === S.bank && r.name === name) + 1 || null;
+    renderResultRanking(list, myRank,
+      { name, score: S.bank, maxMult: S.stats.maxMult, pulls: S.pullCount });
+  }
 }
 $("recordBtn").addEventListener("click", () => {
   if (S.recorded) return;
