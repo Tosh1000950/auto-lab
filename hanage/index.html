@@ -21,7 +21,7 @@ body{
   font-family:"Hiragino Maru Gothic ProN","Hiragino Sans","Noto Sans JP",system-ui,sans-serif;
   min-height:100dvh;
 }
-.wrap{max-width:560px;margin:0 auto;padding:10px 12px 28px}
+.wrap{max-width:640px;margin:0 auto;padding:10px 12px 28px}
 h1{
   margin:6px 0 2px;text-align:center;font-size:clamp(1.5rem,6.4vw,2.1rem);letter-spacing:.02em;
   text-shadow:0 3px 0 #7a2b3a,0 6px 18px rgba(0,0,0,.5);
@@ -57,7 +57,7 @@ h1 .issen{color:var(--acc)}
 .mode-banner.super{background:linear-gradient(90deg,#c62828,#ff7043)}
 .mode-banner.hyper{background:linear-gradient(90deg,#f9a825,#ff4081,#7c4dff)}
 .stage{position:relative;border-radius:18px;overflow:hidden;border:2px solid var(--line);margin:0 auto;
-  width:clamp(300px,calc((100dvh - 415px)*0.8),560px);max-width:100%;
+  width:clamp(300px,calc((100dvh - 275px)*0.8),620px);max-width:100%;
   box-shadow:0 14px 34px rgba(0,0,0,.45);background:#f7c9a0}
 canvas{display:block;width:100%;height:auto;touch-action:none;cursor:grab;
   -webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
@@ -119,21 +119,22 @@ ol.rank .meta{color:var(--sub);font-size:.72rem}
   .howto b{font-size:.78rem}
   .hud .val{font-size:1.05rem}
 }
+.sheet.start{max-width:480px;max-height:92dvh;overflow-y:auto}
+.sheet.start h1{margin-top:0}
+#startBtn{background:linear-gradient(180deg,#ffe066,#ffb703);color:#3a2400;width:100%;
+  font-size:1.25rem;padding:16px;box-shadow:0 5px 0 #9a6a00;margin-top:10px}
+#howBtn{background:var(--card2);color:var(--ink);border:1px solid var(--line);width:100%;margin-top:8px}
+.start-how{text-align:left;color:var(--sub);font-size:.88rem;line-height:1.75;margin-top:10px}
+.start-how b{color:var(--ink)}
+.start-rank{text-align:left;margin-top:12px}
+.start-rank h2{font-size:1rem;margin:0 0 6px;text-align:center}
+#titleBtn{background:var(--card2);color:var(--ink);border:1px solid var(--line);width:100%;margin-top:8px}
 footer{text-align:center;color:var(--sub);font-size:.75rem;margin-top:18px;line-height:1.8}
 footer a{color:var(--acc)}
 </style>
 </head>
 <body>
 <div class="wrap">
-  <h1>鼻毛<span class="issen">一閃！</span>倍々チャレンジ</h1>
-  <p class="tagline">連続成功で得点は×2、×4、×8、×16…倍々！<br>20回目には億単位。でもムズムズと出血が牙を剥く。</p>
-
-  <div class="howto" aria-label="遊び方">
-    <div><b>① なぞって掴む</b>指・マウスで鼻毛をなぞると掴む</div>
-    <div><b>② 離すと放す</b>そのまま離せばノーリスクで放せる</div>
-    <div><b>③ 下へ引いて抜く</b>線を越えて一気に引くと抜ける</div>
-  </div>
-
   <div class="hud">
     <div class="cell"><div class="lab">確定スコア</div><div class="val" id="bankVal">0</div></div>
     <div class="cell pot"><div class="lab">賭け金ポット</div><div class="val" id="potVal">0</div></div>
@@ -146,10 +147,6 @@ footer a{color:var(--acc)}
       <div class="track"><div class="fill" id="irrFill" style="width:0%"></div></div></div>
   </div>
 
-  <div class="version-switch" role="group" aria-label="バージョン切替">
-    <button id="verNormal" type="button">通常版</button>
-    <button id="verChance" type="button">🎰 チャンス版（疑似連モード）</button>
-  </div>
   <div class="mode-banner" id="modeBanner" hidden></div>
 
   <div class="stage">
@@ -169,24 +166,42 @@ footer a{color:var(--acc)}
     <span id="bestVal"></span>
   </div>
 
-  <section class="panel" aria-label="ランキング">
-    <h2>🏆 ランキング（この端末の記録）</h2>
-    <ol class="rank" id="rankList"></ol>
-    <p class="rank-empty" id="rankEmpty">まだ記録がないよ。最初の伝説になろう。</p>
-  </section>
 
-  <section class="panel">
-    <h2>駆け引きのヒント</h2>
-    <p>引く速さには<b>理想の速さ</b>がある。速すぎてもゆっくり過ぎても、出血も痛みも増える。速度ゲージの緑ゾーンを狙おう。</p>
-    <p>連続成功で倍率は<b>×2、×4、×8…</b>と上がり続け、確定しても下がらない。出血かくしゃみで×1に戻り、ポットは消える。</p>
-    <p>毎回<b>ノルマ本数</b>がある。少なく抜くとムズムズ度が溜まって出血しやすくなり、100でくしゃみ爆発。ノルマ以上抜くとムズムズが減って鼻HPも少し回復する。1本ずつ安全に、は通用しない。</p>
-    <p>白い毛は高得点で痛みも少なめ。太い毛は高得点だけど痛い。金の毛を見たら、賭ける価値あり。</p>
-  </section>
 
   <footer>
     Created by Tosh1 ／ <a href="../">Auto Lab に戻る</a><br>
     ※実際の鼻毛は抜くと感染症の危険があるので、抜くのはこのゲームの中だけにしよう。
   </footer>
+</div>
+
+<div class="overlay show" id="startOverlay" role="dialog" aria-modal="true" aria-labelledby="startTitle">
+  <div class="sheet start">
+    <h1 id="startTitle">鼻毛<span class="issen">一閃！</span>倍々チャレンジ</h1>
+    <p class="tagline">連続成功で得点は×2、×4、×8、×16…倍々！<br>20回目には億単位。でもムズムズと出血が牙を剥く。</p>
+    <div class="version-switch" role="group" aria-label="バージョン切替">
+      <button id="verNormal" type="button">通常版</button>
+      <button id="verChance" type="button">🎰 チャンス版（疑似連モード）</button>
+    </div>
+    <div class="howto" aria-label="遊び方">
+      <div><b>① なぞって掴む</b>指・マウスで鼻毛をなぞると掴む</div>
+      <div><b>② 離すと放す</b>そのまま離せばノーリスクで放せる</div>
+      <div><b>③ 下へ引いて抜く</b>線を越えて一気に引くと抜ける</div>
+    </div>
+    <button id="startBtn">▶ ゲームスタート</button>
+    <button id="howBtn" aria-expanded="false">📖 説明を読む</button>
+    <div class="start-how" id="startHow" hidden>
+      <p>引く速さには<b>理想の速さ</b>がある。速すぎてもゆっくり過ぎても、出血も痛みも増える。速度ゲージの緑ゾーンを狙おう（ゆっくり側は少し広め）。</p>
+      <p>連続成功で倍率は<b>×2、×4、×8…</b>と上がり続け、確定しても下がらない。出血かくしゃみで×1に戻り、賭け金ポットは消える。</p>
+      <p>毎回<b>ノルマ本数</b>がある。少なく抜くとムズムズ度が溜まって出血しやすくなり、100でくしゃみ爆発。ノルマ以上抜くとムズムズが減って鼻HPも少し回復する。1本ずつ安全に、は通用しない。</p>
+      <p>毛は4種類。<b>普通10点／太い35点</b>（痛い）<b>／白60点</b>（痛み少なめ）<b>／金300点</b>（レア）。</p>
+      <p><b>チャンス版</b>はパチスロ風の疑似連モード入り。成功でたまに<b>鼻毛チャンス</b>（高得点の毛が多い）へ突入し、<b>スーパー</b>（全部高得点）→金毛5本で<b>ハイパー</b>（金毛5%・上限撤廃）へ昇格する。出血すると連チャン終了。</p>
+    </div>
+    <div class="start-rank">
+      <h2>🏆 ランキング（この端末の記録）</h2>
+      <ol class="rank" id="rankList"></ol>
+      <p class="rank-empty" id="rankEmpty">まだ記録がないよ。最初の伝説になろう。</p>
+    </div>
+  </div>
 </div>
 
 <div class="overlay" id="overOverlay" role="dialog" aria-modal="true" aria-labelledby="overTitle">
@@ -200,6 +215,7 @@ footer a{color:var(--acc)}
       <button id="shareBtn">𝕏 で自慢する</button>
     </div>
     <button id="againBtn">もう一回やる</button>
+    <button id="titleBtn">タイトルへ戻る</button>
   </div>
 </div>
 
@@ -360,6 +376,8 @@ function grabStats() {
   return { hs, n, effN, value };
 }
 const IDEAL_SPEED = 450;
+// 表示サイズが変わっても指の速さの感覚が同じになるよう、速度を表示幅480px基準に正規化
+const speedScale = () => canvas.getBoundingClientRect().width / 480;
 const needCount = k => 3 + Math.floor(Math.sqrt(k) * 2.5); // k回目のノルマ本数
 // U字型 (Neon案) + ゆっくり側を広く (2026-12-13 本人提案、シミュレーション確認済み)
 function speedFactor(speed, slowTol, fastTol) {
@@ -460,7 +478,7 @@ canvas.addEventListener("pointermove", e => {
     S.pullStart.maxY = Math.max(S.pullStart.maxY, p.y);
     if (p.y - S.pullStart.y >= PULL_DIST) {
       const dt = Math.max(60, now - S.pullStart.t);
-      const speed = Math.max(80, Math.min(1400, PULL_DIST / dt * 1000));
+      const speed = Math.max(80, Math.min(1400, PULL_DIST / dt * 1000 * speedScale()));
       resolvePull(speed);
     }
   }
@@ -475,7 +493,7 @@ function endPointer(cancelled) {
   } else if (S.phase === "pull" && S.pointer && S.pullStart &&
              S.pointer.y - S.pullStart.y >= PULL_DIST * 0.85) {
     const dt = Math.max(60, performance.now() - S.pullStart.t);
-    const speed = Math.max(80, Math.min(1400, (S.pointer.y - S.pullStart.y) / dt * 1000));
+    const speed = Math.max(80, Math.min(1400, (S.pointer.y - S.pullStart.y) / dt * 1000 * speedScale()));
     resolvePull(speed);
   } else if (S.phase === "pull") {
     // 引き途中で離す = 滑って抜けない。ムズムズだけ溜まる
@@ -956,7 +974,7 @@ function drawPullLine(now) {
     // 速度ゲージ: 理想ゾーン350-550px/s (Neon案)
     const gy = PULL_LINE_Y + 92, gw = W - 48;
     const elapsed = Math.max(0.05, (now - S.pullStart.t) / 1000);
-    const speed = Math.max(0, (S.pointer.y - S.pullStart.y)) / elapsed;
+    const speed = Math.max(0, (S.pointer.y - S.pullStart.y)) / elapsed * speedScale();
     ctx.fillStyle = "rgba(60,40,30,.75)";
     ctx.fillRect(24, gy, gw, 26);
     ctx.fillStyle = "#3fae5a";
@@ -1045,6 +1063,23 @@ function loop(now) { draw(now); requestAnimationFrame(loop); }
 resize();
 $("verNormal").classList.toggle("on", !CHANCE_VER);
 $("verChance").classList.toggle("on", CHANCE_VER);
+$("startBtn").addEventListener("click", () => {
+  ensureAudio();
+  $("startOverlay").classList.remove("show");
+  resize();
+});
+$("howBtn").addEventListener("click", () => {
+  const how = $("startHow");
+  how.hidden = !how.hidden;
+  $("howBtn").setAttribute("aria-expanded", String(!how.hidden));
+  $("howBtn").textContent = how.hidden ? "📖 説明を読む" : "📖 説明を閉じる";
+});
+$("titleBtn").addEventListener("click", () => {
+  els.overlay.classList.remove("show");
+  $("startOverlay").classList.add("show");
+  renderRanking();
+  newGame();
+});
 $("verNormal").addEventListener("click", () => { location.search = "?v=normal"; });
 $("verChance").addEventListener("click", () => { location.search = "?v=chance"; });
 newGame();
