@@ -47,6 +47,15 @@ h1 .issen{color:var(--acc)}
 .bar .fill{height:100%;border-radius:6px;transition:width .35s ease}
 #hpFill{background:linear-gradient(90deg,#ff4d5e,#ff9d5c)}
 #irrFill{background:linear-gradient(90deg,#b06ee0,#ff4d5e)}
+.version-switch{display:flex;gap:8px;margin:0 0 10px}
+.version-switch button{flex:1;padding:10px;border-radius:12px;border:2px solid var(--line);
+  background:var(--card);color:var(--sub);font-weight:700;font-size:.92rem;cursor:pointer}
+.version-switch button.on{background:#5b2a86;color:#fff;border-color:#b388ff}
+.mode-banner{text-align:center;font-weight:900;font-size:1.25rem;padding:8px;border-radius:12px;
+  margin:0 0 10px;color:#fff;letter-spacing:.05em}
+.mode-banner.chance{background:linear-gradient(90deg,#1565c0,#42a5f5)}
+.mode-banner.super{background:linear-gradient(90deg,#c62828,#ff7043)}
+.mode-banner.hyper{background:linear-gradient(90deg,#f9a825,#ff4081,#7c4dff)}
 .stage{position:relative;border-radius:18px;overflow:hidden;border:2px solid var(--line);margin:0 auto;
   width:clamp(300px,calc((100dvh - 415px)*0.8),560px);max-width:100%;
   box-shadow:0 14px 34px rgba(0,0,0,.45);background:#f7c9a0}
@@ -137,6 +146,12 @@ footer a{color:var(--acc)}
       <div class="track"><div class="fill" id="irrFill" style="width:0%"></div></div></div>
   </div>
 
+  <div class="version-switch" role="group" aria-label="バージョン切替">
+    <button id="verNormal" type="button">通常版</button>
+    <button id="verChance" type="button">🎰 チャンス版（疑似連モード）</button>
+  </div>
+  <div class="mode-banner" id="modeBanner" hidden></div>
+
   <div class="stage">
     <canvas id="game" width="720" height="900" aria-label="鼻毛抜きゲーム画面。ドラッグで鼻毛を掴み、下へ引いて抜きます"></canvas>
   </div>
@@ -206,6 +221,12 @@ const MAX_GRAB = 44;          // 生えている44本全部掴める
 const BRUSH_R = 44;           // 指の表示半径(論理座標)。掴み判定は毛先34px以内
 const HAIR_COUNT = 44;
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+// 通常版 / チャンス版 (疑似連モード入り)。URL ?v=chance でも切替可
+const VERSION = new URLSearchParams(location.search).get("v") === "chance" ? "chance"
+  : new URLSearchParams(location.search).get("v") === "normal" ? "normal"
+  : (localStorage.getItem("hanage_version") || "normal");
+localStorage.setItem("hanage_version", VERSION);
+const CHANCE_VER = VERSION === "chance";
 
 const canvas = document.getElementById("game");
 const ctx = canvas.getContext("2d");
@@ -215,7 +236,7 @@ const els = {
   hpFill: $("hpFill"), hpNum: $("hpNum"), irrFill: $("irrFill"), irrNum: $("irrNum"),
   risk: $("riskBox"), bankBtn: $("bankBtn"), endBtn: $("endBtn"),
   rankList: $("rankList"), rankEmpty: $("rankEmpty"), best: $("bestVal"),
-  overlay: $("overOverlay"), overTitle: $("overTitle"),
+  overlay: $("overOverlay"), overTitle: $("overTitle"), modeBanner: $("modeBanner"),
   finalScore: $("finalScore"), finalStats: $("finalStats"), name: $("nameInput"),
 };
 
@@ -274,7 +295,7 @@ const TYPES = {
 let S; // ゲーム状態
 function newGame() {
   S = {
-    bank: 0, pot: 0, streak: 0, hp: 100, irr: 0, pullCount: 0,
+    bank: 0, pot: 0, streak: 0, hp: 100, irr: 0, pullCount: 0, mode: "normal", goldInSuper: 0,
     hairs: [], grabbed: new Set(), phase: "idle", // idle|grab|pull|anim|over
     pointer: null, pullStart: null, mood: "normal", moodUntil: 0,
     particles: [], flyHairs: [], popups: [], bloodDrops: [],
@@ -296,9 +317,25 @@ function spawnHair(initial = false) {
   const len = 50 + Math.random() * 62;
   const roll = Math.random();
   let type = "normal";
-  if (roll < 0.012 && !S?.hairs.some(h => h.type === "gold" && h.alive)) type = "gold";
-  else if (roll < 0.082) type = "white";
-  else if (roll < 0.202) type = "thick";
+  const mode = S?.mode || "normal";
+  const hasGold = S?.hairs.some(h => h.type === "gold" && h.alive);
+  if (mode === "hyper") {           // 金5%・上限撤廃
+    if (roll < 0.05) type = "gold";
+    else if (roll < 0.60) type = "white";
+    else type = "thick";
+  } else if (mode === "super") {    // 全部高得点 + 金は常時1本保証
+    if (!hasGold && roll < 0.5) type = "gold";
+    else if (roll < 0.60) type = "white";
+    else type = "thick";
+  } else if (mode === "chance") {   // 高得点多め、金は元のまま
+    if (roll < 0.012 && !hasGold) type = "gold";
+    else if (roll < 0.412) type = "white";
+    else if (roll < 0.712) type = "thick";
+  } else {
+    if (roll < 0.012 && !hasGold) type = "gold";
+    else if (roll < 0.082) type = "white";
+    else if (roll < 0.202) type = "thick";
+  }
   return {
     rootX, rootY, dir, len, type, alive: true,
     curl: (Math.random() - 0.5) * 40,
@@ -324,14 +361,17 @@ function grabStats() {
 }
 const IDEAL_SPEED = 450;
 const needCount = k => 3 + Math.floor(Math.sqrt(k) * 2.5); // k回目のノルマ本数
+// U字型 (Neon案) + ゆっくり側を広く (2026-12-13 本人提案、シミュレーション確認済み)
+function speedFactor(speed, slowTol, fastTol) {
+  const tol = speed < IDEAL_SPEED ? slowTol : fastTol;
+  return 1 + Math.pow((speed - IDEAL_SPEED) / tol, 2);
+}
 function bleedChance(effN, speed) {
   const base = (0.8 + Math.pow(effN, 1.55) * 0.19) / 100;
-  const speedF = 1 + Math.pow((speed - IDEAL_SPEED) / 400, 2); // U字型 (Neon案)
-  return Math.min(0.95, base * speedF * (1 + S.irr / 35));
+  return Math.min(0.95, base * speedFactor(speed, 550, 400) * (1 + S.irr / 35));
 }
 function painAmount(effN, speed) {
-  const speedF = 1 + Math.pow((speed - IDEAL_SPEED) / 500, 2); // U字型 (Neon案)
-  return Math.pow(effN, 1.35) * 1.1 * speedF * (1 + S.irr / 220);
+  return Math.pow(effN, 1.35) * 1.1 * speedFactor(speed, 700, 500) * (1 + S.irr / 220);
 }
 function gainAmount(n, value, pain) {
   const base = value + n * n * 2.2;
@@ -467,6 +507,72 @@ function tryGrab(now) {
   if (added) { sfx.grab(S.grabbed.size); riskPreview(); }
 }
 
+/* ---------- チャンスモード (疑似連) ---------- */
+const MODE_LABEL = {
+  chance: "🎰 鼻毛チャンス！ 高得点の毛が多い！",
+  super: "🔥 スーパー鼻毛チャンス！ 全部高得点！",
+  hyper: "🌈 ハイパー鼻毛チャンス！ 金毛5%・上限撤廃！",
+};
+function setMode(mode, announce = true) {
+  S.mode = mode;
+  if (mode === "super") S.goldInSuper = 0;
+  S.hairs.forEach(h => { if (h.alive) h.type = spawnHair(true).type; });
+  if (mode === "super" && !S.hairs.some(h => h.alive && h.type === "gold")) {
+    const alive = S.hairs.filter(h => h.alive);
+    if (alive.length) alive[Math.floor(Math.random() * alive.length)].type = "gold";
+  }
+  if (mode === "normal") {
+    els.modeBanner.hidden = true;
+  } else {
+    els.modeBanner.hidden = false;
+    els.modeBanner.className = "mode-banner " + mode;
+    els.modeBanner.textContent = MODE_LABEL[mode] +
+      (mode === "super" ? `（金毛 ${S.goldInSuper}/5）` : "");
+  }
+  if (announce && mode !== "normal") {
+    addPopup(360, 210, MODE_LABEL[mode].split("！")[0] + "！",
+      mode === "hyper" ? "#ff4081" : mode === "super" ? "#ff7043" : "#42a5f5", 44);
+    sfx.fanfare(6); burst(360, 300, 50);
+  }
+}
+function endMode(reason) {
+  if (!CHANCE_VER || S.mode === "normal") return;
+  S.mode = "normal"; S.goldInSuper = 0;
+  els.modeBanner.hidden = true;
+  S.hairs.forEach(h => { if (h.alive) h.type = spawnHair(true).type; });
+  addPopup(360, 210, "連チャン終了…", "#9e9e9e", 38);
+}
+function modeTransition(pulledGold) {
+  if (!CHANCE_VER) return;
+  if (S.mode === "normal") {
+    if (Math.random() < 0.06 + S.streak * 0.01) setMode("chance");
+  } else if (S.mode === "chance") {
+    if (Math.random() < 0.12) setMode("super");
+    else if (Math.random() < 0.22) {
+      addPopup(360, 210, "継続…！？", "#42a5f5", 40);
+      setTimeout(() => endMode("fall"), 500);
+    } else addPopup(360, 210, "継続！", "#42a5f5", 40);
+  } else if (S.mode === "super") {
+    S.goldInSuper += pulledGold;
+    els.modeBanner.textContent = MODE_LABEL.super + `（金毛 ${Math.min(5, S.goldInSuper)}/5）`;
+    if (Math.random() < 0.05) { // スッキリ！
+      S.irr = 0; S.mood = "happy"; S.moodUntil = performance.now() + 1600;
+      addPopup(360, 150, "スッキリ！！", "#5ee08a", 64);
+      sfx.fanfare(10); burst(360, 250, 60);
+    }
+    if (S.goldInSuper >= 5) setMode("hyper");
+    else if (Math.random() < 0.12) {
+      addPopup(360, 210, "継続…！？", "#ff7043", 40);
+      setTimeout(() => endMode("fall"), 500);
+    } else addPopup(360, 210, "継続！", "#ff7043", 40);
+  } else if (S.mode === "hyper") {
+    if (Math.random() < 0.10) {
+      addPopup(360, 210, "継続…！？", "#ff4081", 40);
+      setTimeout(() => endMode("fall"), 500);
+    } else addPopup(360, 210, "継続！", "#ff4081", 40);
+  }
+}
+
 /* ---------- 抜く解決 ---------- */
 function resolvePull(speed) {
   const { hs, n, effN, value } = grabStats();
@@ -502,8 +608,9 @@ function resolvePull(speed) {
   S.shake = reducedMotion ? 0 : Math.min(18, 3 + pain * 0.16 + (sneeze ? 10 : 0));
   if (navigator.vibrate) navigator.vibrate(bled || sneeze ? [80, 40, 140] : Math.min(90, 20 + pain));
 
-  const speedWord = speed < 300 ? "ゆっくり過ぎ" : speed < 620 ? "絶妙な速さ！" : "速すぎ";
+  const speedWord = speed < 280 ? "ゆっくり過ぎ" : speed < 620 ? "絶妙な速さ！" : "速すぎ";
   if (sneeze) {
+    endMode("sneeze");
     const lost = S.pot;
     S.pot = 0; S.streak = 0; S.hp -= 20; S.irr = 40;
     S.mood = "bleed"; S.moodUntil = now + 1800;
@@ -513,6 +620,7 @@ function resolvePull(speed) {
       (lost > 0 ? ` ポット <b>${fmt(lost)}点</b> と倍率が消えた…` : "") +
       `<br>ノルマ（次は${needCount(k + 1)}本）以上抜くとムズムズは減るよ。`);
   } else if (bled || ko) {
+    endMode("bleed");
     const lost = S.pot;
     S.pot = 0; S.streak = 0; S.stats.bleeds++;
     S.hp -= ko ? 8 : 12; S.irr = Math.min(130, S.irr + 12);
@@ -549,6 +657,7 @@ function resolvePull(speed) {
       `<br>次のノルマは<b>${needCount(k + 1)}本</b>、倍率は<b>×${fmt(mult())}</b>。確定するか、倍々に賭けるか…？`
     );
     burst(360, 480, Math.min(70, 16 + S.streak * 6));
+    modeTransition(hs.filter(h => h.type === "gold").length);
   }
   updateHUD();
   setTimeout(() => {
@@ -608,7 +717,7 @@ function gameOver(voluntary) {
 }
 
 /* ---------- ランキング (localStorage) ---------- */
-const RANK_KEY = "hanage_ranking_v1";
+const RANK_KEY = CHANCE_VER ? "hanage_ranking_chance" : "hanage_ranking_v1";
 function loadRanking() {
   try { return JSON.parse(localStorage.getItem(RANK_KEY)) || []; } catch { return []; }
 }
@@ -643,7 +752,7 @@ $("recordBtn").addEventListener("click", () => {
   renderRanking();
 });
 $("shareBtn").addEventListener("click", () => {
-  const text = `「鼻毛一閃！倍々チャレンジ」で${fmt(S.bank)}点！${S.pullCount}回目まで行って最大×${fmt(S.stats.maxMult)}。出血${S.stats.bleeds}回。\n#鼻毛一閃\nhttps://tosh1000950.github.io/auto-lab/hanage/`;
+  const text = `「鼻毛一閃！倍々チャレンジ${CHANCE_VER ? "（チャンス版）" : ""}」で${fmt(S.bank)}点！${S.pullCount}回目まで行って最大×${fmt(S.stats.maxMult)}。出血${S.stats.bleeds}回。\n#鼻毛一閃\nhttps://tosh1000950.github.io/auto-lab/hanage/`;
   window.open("https://twitter.com/intent/tweet?text=" + encodeURIComponent(text), "_blank", "noopener");
 });
 $("againBtn").addEventListener("click", () => {
@@ -665,7 +774,13 @@ function draw(now) {
   ctx.setTransform(scale, 0, 0, scale, 0, 0);
   // 背景
   const bg = ctx.createLinearGradient(0, 0, 0, H);
-  bg.addColorStop(0, "#ffe3c2"); bg.addColorStop(1, "#f7b98a");
+  if (S.mode === "chance") { bg.addColorStop(0, "#cfe6ff"); bg.addColorStop(1, "#7db8f0"); }
+  else if (S.mode === "super") { bg.addColorStop(0, "#ffd9c2"); bg.addColorStop(1, "#ff8a5c"); }
+  else if (S.mode === "hyper") {
+    const hue = (now / 30) % 360;
+    bg.addColorStop(0, `hsl(${hue},85%,82%)`); bg.addColorStop(1, `hsl(${(hue + 80) % 360},85%,68%)`);
+  }
+  else { bg.addColorStop(0, "#ffe3c2"); bg.addColorStop(1, "#f7b98a"); }
   ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
   // 集中線 (倍率が高いほど)
   if (S.streak >= 2 && S.phase !== "over") {
@@ -845,13 +960,13 @@ function drawPullLine(now) {
     ctx.fillStyle = "rgba(60,40,30,.75)";
     ctx.fillRect(24, gy, gw, 26);
     ctx.fillStyle = "#3fae5a";
-    ctx.fillRect(24 + gw * 350 / 1200, gy, gw * 200 / 1200, 26);
+    ctx.fillRect(24 + gw * 280 / 1200, gy, gw * 270 / 1200, 26);
     ctx.fillStyle = "#fff";
     const ix = 24 + gw * Math.min(1200, speed) / 1200;
     ctx.fillRect(ix - 3, gy - 5, 6, 36);
     ctx.font = "700 22px 'Hiragino Maru Gothic ProN','Noto Sans JP',sans-serif";
-    ctx.fillStyle = speed >= 350 && speed <= 550 ? "#1d7a3a" : "#8a5a3b";
-    ctx.fillText(speed >= 350 && speed <= 550 ? "絶妙な速さ！" : speed < 350 ? "ゆっくり過ぎ" : "速すぎ",
+    ctx.fillStyle = speed >= 280 && speed <= 550 ? "#1d7a3a" : "#8a5a3b";
+    ctx.fillText(speed >= 280 && speed <= 550 ? "絶妙な速さ！" : speed < 280 ? "ゆっくり過ぎ" : "速すぎ",
       360, gy + 52);
   }
   ctx.restore();
@@ -928,6 +1043,10 @@ function loop(now) { draw(now); requestAnimationFrame(loop); }
 
 /* ---------- 起動 ---------- */
 resize();
+$("verNormal").classList.toggle("on", !CHANCE_VER);
+$("verChance").classList.toggle("on", CHANCE_VER);
+$("verNormal").addEventListener("click", () => { location.search = "?v=normal"; });
+$("verChance").addEventListener("click", () => { location.search = "?v=chance"; });
 newGame();
 renderRanking();
 requestAnimationFrame(loop);
