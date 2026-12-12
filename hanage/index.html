@@ -812,7 +812,7 @@ function renderResultRanking(scores, myRank, myEntry) {
     const medal = ["🥇", "🥈", "🥉"][i] || (i + 1) + "位";
     li.innerHTML = `<span class="no">${medal}</span><span class="nm"></span>` +
       `<span class="meta">${r.pulls ? r.pulls + "回目・" : ""}×${fmt(r.maxMult)}</span><span class="sc">${fmt(r.score)}点</span>`;
-    li.querySelector(".nm").textContent = r.name + (me ? "（あなた）" : "");
+    li.querySelector(".nm").textContent = (me ? "★" : "") + r.name;
     els.resultRank.appendChild(li);
     return li;
   };
