@@ -47,7 +47,8 @@ h1 .issen{color:var(--acc)}
 .bar .fill{height:100%;border-radius:6px;transition:width .35s ease}
 #hpFill{background:linear-gradient(90deg,#ff4d5e,#ff9d5c)}
 #irrFill{background:linear-gradient(90deg,#b06ee0,#ff4d5e)}
-.stage{position:relative;border-radius:18px;overflow:hidden;border:2px solid var(--line);
+.stage{position:relative;border-radius:18px;overflow:hidden;border:2px solid var(--line);margin:0 auto;
+  width:clamp(300px,calc((100dvh - 415px)*0.8),560px);max-width:100%;
   box-shadow:0 14px 34px rgba(0,0,0,.45);background:#f7c9a0}
 canvas{display:block;width:100%;height:auto;touch-action:none;cursor:grab;
   -webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
@@ -102,6 +103,13 @@ ol.rank .meta{color:var(--sub);font-size:.72rem}
 #recordBtn{background:linear-gradient(180deg,#ffe066,#ffb703);color:#3a2400;box-shadow:0 4px 0 #9a6a00}
 #shareBtn{background:#000;color:#fff;border:1px solid #444}
 #againBtn{background:var(--card2);color:var(--ink);border:1px solid var(--line);width:100%;margin-top:8px}
+@media (max-height:1000px){
+  h1{font-size:1.35rem;margin-top:2px}
+  .tagline{display:none}
+  .howto div{padding:5px 4px;font-size:.72rem}
+  .howto b{font-size:.78rem}
+  .hud .val{font-size:1.05rem}
+}
 footer{text-align:center;color:var(--sub);font-size:.75rem;margin-top:18px;line-height:1.8}
 footer a{color:var(--acc)}
 </style>
@@ -349,7 +357,7 @@ function riskPreview() {
   setRisk(
     `<b>${n}本</b>掴んだ！ 予想得点 <b>${fmt(gain)}点</b>（×${mult()}）／ ` +
     `出血リスク <span class="${danger ? "danger" : "safe"}">${Math.round(slowB * 100)}〜${Math.round(fastB * 100)}%</span>` +
-    `（速いほど危険）／ 痛み ${Math.round(midPain)}` +
+    `（速いほど危険）／ 痛み ${Math.round(painAmount(effN,900))}〜${Math.round(painAmount(effN,200))}（ゆっくりほど痛い）` +
     (S.pot > 0 ? `<br>出血したらポット <b>${fmt(S.pot)}点</b> が消える…！` : "")
   );
 }
@@ -465,7 +473,7 @@ function resolvePull(speed) {
   S.grabbed.clear();
   S.stats.pulls++; S.stats.pulledHairs += n;
   S.irr = Math.min(100, S.irr + 6 + S.streak * 4 + pain / 12);
-  S.hp -= 1.2 + pain * 0.26 + S.streak * 0.8;
+  S.hp -= Math.min(24, 1.2 + pain * 0.26 + S.streak * 0.8);
   S.shake = reducedMotion ? 0 : Math.min(16, 3 + pain * 0.16);
   if (navigator.vibrate) navigator.vibrate(bled ? [80, 40, 120] : Math.min(90, 20 + pain));
 
@@ -473,7 +481,7 @@ function resolvePull(speed) {
   if (bled || ko) {
     const lost = S.pot;
     S.pot = 0; S.streak = 0; S.stats.bleeds++;
-    S.hp -= 16; S.irr = Math.min(100, S.irr + 15);
+    S.hp -= ko ? 8 : 16; S.irr = Math.min(100, S.irr + 15);
     S.mood = "bleed"; S.moodUntil = now + 1800;
     for (let i = 0; i < 26; i++) {
       S.bloodDrops.push({
