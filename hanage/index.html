@@ -133,7 +133,7 @@ footer a{color:var(--acc)}
   <div class="bars">
     <div class="bar"><div class="lab"><span>鼻HP</span><span id="hpNum">100</span></div>
       <div class="track"><div class="fill" id="hpFill" style="width:100%"></div></div></div>
-    <div class="bar"><div class="lab"><span>ムズムズ度（100でくしゃみ爆発）</span><span id="irrNum">0</span></div>
+    <div class="bar"><div class="lab"><span>ムズムズ度（100で爆発）</span><span id="irrNum">0</span></div>
       <div class="track"><div class="fill" id="irrFill" style="width:0%"></div></div></div>
   </div>
 
@@ -432,8 +432,13 @@ function endPointer(cancelled) {
     S.grabbed.clear(); S.phase = "idle"; S.pointer = null;
     if (n > 0) { sfx.release(); setRisk(`${n}本、そっと放した。賢い。掴み直してOK。`); }
     updateHUD();
+  } else if (S.phase === "pull" && S.pointer && S.pullStart &&
+             S.pointer.y - S.pullStart.y >= PULL_DIST * 0.85) {
+    const dt = Math.max(60, performance.now() - S.pullStart.t);
+    const speed = Math.max(80, Math.min(1400, (S.pointer.y - S.pullStart.y) / dt * 1000));
+    resolvePull(speed);
   } else if (S.phase === "pull") {
-    // 引き途中で離す = 滑って抜けない。炎症だけ進む
+    // 引き途中で離す = 滑って抜けない。ムズムズだけ溜まる
     S.grabbed.clear(); S.phase = "idle"; S.pointer = null; S.pullStart = null;
     S.irr = Math.min(130, S.irr + 4);
     S.mood = "pain"; S.moodUntil = performance.now() + 700;
