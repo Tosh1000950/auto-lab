@@ -198,7 +198,7 @@ footer a{color:var(--acc)}
       <p><b>チャンス版</b>はパチスロ風の疑似連モード入り。成功でたまに<b>鼻毛チャンス</b>（高得点の毛が多い）へ突入し、<b>スーパー</b>（全部高得点）→金毛5本で<b>ハイパー</b>（金毛5%・上限撤廃）へ昇格する。出血すると連チャン終了。</p>
     </div>
     <div class="start-rank">
-      <h2>🏆 ランキング（この端末の記録）</h2>
+      <h2 id="rankTitle">🏆 ランキング（みんなの記録）</h2>
       <ol class="rank" id="rankList"></ol>
       <p class="rank-empty" id="rankEmpty">まだ記録がないよ。最初の伝説になろう。</p>
     </div>
@@ -252,7 +252,7 @@ const els = {
   bank: $("bankVal"), pot: $("potVal"), mult: $("multVal"),
   hpFill: $("hpFill"), hpNum: $("hpNum"), hpLab: $("hpLab"), irrFill: $("irrFill"), irrNum: $("irrNum"),
   risk: $("riskBox"), bankBtn: $("bankBtn"), endBtn: $("endBtn"),
-  rankList: $("rankList"), rankEmpty: $("rankEmpty"), best: $("bestVal"),
+  rankList: $("rankList"), rankEmpty: $("rankEmpty"), rankTitle: $("rankTitle"), best: $("bestVal"),
   overlay: $("overOverlay"), overTitle: $("overTitle"), modeBanner: $("modeBanner"),
   finalScore: $("finalScore"), finalStats: $("finalStats"), name: $("nameInput"),
 };
@@ -753,11 +753,12 @@ function gameOver(voluntary) {
 
 /* ---------- ランキング (localStorage) ---------- */
 const RANK_KEY = CHANCE_VER ? "hanage_ranking_chance" : "hanage_ranking_v1";
+const RANKING_API = "https://hanage-ranking.sogai02gou.workers.dev/scores?v=" + (CHANCE_VER ? "chance" : "normal");
 function loadRanking() {
   try { return JSON.parse(localStorage.getItem(RANK_KEY)) || []; } catch { return []; }
 }
-function renderRanking() {
-  const list = loadRanking();
+function renderRankingList(list, label) {
+  els.rankTitle.textContent = label;
   els.rankList.innerHTML = "";
   els.rankEmpty.style.display = list.length ? "none" : "";
   list.forEach((r, i) => {
@@ -768,7 +769,32 @@ function renderRanking() {
     li.querySelector(".nm").textContent = r.name;
     els.rankList.appendChild(li);
   });
-  els.best.textContent = list.length ? `自己ベスト ${fmt(list[0].score)}点` : "";
+  const mine = loadRanking();
+  els.best.textContent = mine.length ? `自己ベスト ${fmt(mine[0].score)}点` : "";
+}
+function renderRanking() {
+  renderRankingList(loadRanking(), "🏆 ランキング（この端末の記録）");
+}
+async function fetchOnlineRanking() {
+  try {
+    const res = await fetch(RANKING_API);
+    if (!res.ok) throw new Error(res.status);
+    const { scores } = await res.json();
+    renderRankingList(scores.slice(0, 10), "🏆 ランキング（みんなの記録）");
+  } catch { renderRanking(); }
+}
+async function postOnlineScore(name) {
+  try {
+    const res = await fetch(RANKING_API, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name, score: S.bank, maxMult: S.stats.maxMult, pulls: S.pullCount }),
+    });
+    if (!res.ok) return;
+    const { rank, scores } = await res.json();
+    renderRankingList(scores.slice(0, 10), "🏆 ランキング（みんなの記録）");
+    if (rank) $("recordBtn").textContent = `✅ みんなのランキング ${rank}位に記録！`;
+  } catch { /* オフライン等は端末内記録のみ */ }
 }
 $("recordBtn").addEventListener("click", () => {
   if (S.recorded) return;
@@ -785,6 +811,7 @@ $("recordBtn").addEventListener("click", () => {
   $("recordBtn").disabled = true;
   $("recordBtn").textContent = "✅ 記録した！";
   renderRanking();
+  postOnlineScore(name);
 });
 $("shareBtn").addEventListener("click", () => {
   const text = `「鼻毛一閃！倍々チャレンジ${CHANCE_VER ? "（チャンス版）" : ""}」で${fmt(S.bank)}点！${S.pullCount}回目まで行って最大×${fmt(S.stats.maxMult)}。出血${S.stats.bleeds}回。\n#鼻毛一閃\nhttps://tosh1000950.github.io/auto-lab/hanage/`;
@@ -1126,6 +1153,7 @@ $("verNormal").addEventListener("click", () => { location.search = "?v=normal"; 
 $("verChance").addEventListener("click", () => { location.search = "?v=chance"; });
 newGame();
 renderRanking();
+fetchOnlineRanking();
 requestAnimationFrame(loop);
 </script>
 </body>
