@@ -142,7 +142,7 @@ footer a{color:var(--acc)}
     <div class="cell mult"><div class="lab">次の倍率</div><div class="val" id="multVal">×1</div></div>
   </div>
   <div class="bars">
-    <div class="bar"><div class="lab"><span>鼻HP</span><span id="hpNum">100</span></div>
+    <div class="bar"><div class="lab"><span id="hpLab">鼻HP</span><span id="hpNum">100</span></div>
       <div class="track"><div class="fill" id="hpFill" style="width:100%"></div></div></div>
     <div class="bar"><div class="lab"><span>ムズムズ度（100で爆発）</span><span id="irrNum">0</span></div>
       <div class="track"><div class="fill" id="irrFill" style="width:0%"></div></div></div>
@@ -192,7 +192,7 @@ footer a{color:var(--acc)}
     <button id="howBtn" aria-expanded="false">📖 説明を読む</button>
     <div class="start-how" id="startHow" hidden>
       <p>引く速さには<b>理想の速さ</b>がある。速すぎてもゆっくり過ぎても、出血も痛みも増える。速度ゲージの緑ゾーンを狙おう（ゆっくり側は少し広め）。</p>
-      <p>連続成功で倍率は<b>×2、×4、×8…</b>と上がり続け、確定しても下がらない。出血かくしゃみで×1に戻り、賭け金ポットは消える。</p>
+      <p>連続成功で倍率は<b>×2、×4、×8…</b>と上がり続け、確定しても下がらない。出血・悶絶で×1に戻り、賭け金ポットは<b>半減</b>。鼻血を<b>3回</b>出すと病院送りで終了。くしゃみ爆発はポット全消滅。</p>
       <p>毎回<b>ノルマ本数</b>がある。少なく抜くとムズムズ度が溜まって出血しやすくなり、100でくしゃみ爆発。ノルマ以上抜くとムズムズが減って鼻HPも少し回復する。1本ずつ安全に、は通用しない。</p>
       <p>毛は4種類。<b>普通10点／太い35点</b>（痛い）<b>／白60点</b>（痛み少なめ）<b>／金300点</b>（レア）。</p>
       <p><b>チャンス版</b>はパチスロ風の疑似連モード入り。成功でたまに<b>鼻毛チャンス</b>（高得点の毛が多い）へ突入し、<b>スーパー</b>（全部高得点）→金毛5本で<b>ハイパー</b>（金毛5%・上限撤廃）へ昇格する。出血すると連チャン終了。</p>
@@ -241,7 +241,7 @@ const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 // 通常版 / チャンス版 (疑似連モード入り)。URL ?v=chance でも切替可
 const VERSION = new URLSearchParams(location.search).get("v") === "chance" ? "chance"
   : new URLSearchParams(location.search).get("v") === "normal" ? "normal"
-  : (localStorage.getItem("hanage_version") || "normal");
+  : (localStorage.getItem("hanage_version") || "chance");
 localStorage.setItem("hanage_version", VERSION);
 const CHANCE_VER = VERSION === "chance";
 
@@ -250,7 +250,7 @@ const ctx = canvas.getContext("2d");
 const $ = id => document.getElementById(id);
 const els = {
   bank: $("bankVal"), pot: $("potVal"), mult: $("multVal"),
-  hpFill: $("hpFill"), hpNum: $("hpNum"), irrFill: $("irrFill"), irrNum: $("irrNum"),
+  hpFill: $("hpFill"), hpNum: $("hpNum"), hpLab: $("hpLab"), irrFill: $("irrFill"), irrNum: $("irrNum"),
   risk: $("riskBox"), bankBtn: $("bankBtn"), endBtn: $("endBtn"),
   rankList: $("rankList"), rankEmpty: $("rankEmpty"), best: $("bestVal"),
   overlay: $("overOverlay"), overTitle: $("overTitle"), modeBanner: $("modeBanner"),
@@ -312,7 +312,7 @@ const TYPES = {
 let S; // ゲーム状態
 function newGame() {
   S = {
-    bank: 0, pot: 0, streak: 0, hp: 100, irr: 0, pullCount: 0, mode: "normal", goldInSuper: 0,
+    bank: 0, pot: 0, streak: 0, hp: 100, irr: 0, pullCount: 0, mode: "normal", goldInSuper: 0, bleedCount: 0, hospital: false, flash: null,
     hairs: [], grabbed: new Set(), phase: "idle", // idle|grab|pull|anim|over
     pointer: null, pullStart: null, mood: "normal", moodUntil: 0,
     particles: [], flyHairs: [], popups: [], bloodDrops: [],
@@ -412,6 +412,7 @@ function updateHUD() {
   els.mult.textContent = "×" + mult();
   els.hpFill.style.width = Math.max(0, S.hp) + "%";
   els.hpNum.textContent = Math.max(0, Math.ceil(S.hp));
+  els.hpLab.textContent = "鼻HP　鼻血 " + "●".repeat(S.bleedCount) + "○".repeat(Math.max(0, 3 - S.bleedCount)) + "（3回で病院）";
   els.irrFill.style.width = S.irr + "%";
   els.irrNum.textContent = Math.round(S.irr);
   els.bankBtn.disabled = !(S.pot > 0 && S.phase === "idle");
@@ -549,9 +550,13 @@ function setMode(mode, announce = true) {
       (mode === "super" ? `（金毛 ${S.goldInSuper}/5）` : "");
   }
   if (announce && mode !== "normal") {
-    addPopup(360, 210, MODE_LABEL[mode].split("！")[0] + "！",
-      mode === "hyper" ? "#ff4081" : mode === "super" ? "#ff7043" : "#42a5f5", 44);
-    sfx.fanfare(6); burst(360, 300, 50);
+    const color = mode === "hyper" ? "#ff4081" : mode === "super" ? "#ff7043" : "#42a5f5";
+    flash(color, mode === "hyper" ? 800 : 550);
+    addPopup(360, 180, mode === "hyper" ? "🌈 ハイパー確定！！" : mode === "super" ? "🔥 スーパー確定！！" : "🎰 チャンス確定！！", color, 52);
+    addPopup(360, 255, MODE_LABEL[mode].split("！")[1]?.trim() || "", "#fff6ec", 34);
+    sfx.fanfare(mode === "hyper" ? 12 : mode === "super" ? 9 : 6);
+    burst(360, 300, mode === "hyper" ? 90 : 60);
+    if (navigator.vibrate) navigator.vibrate([60, 40, 60, 40, 120]);
   }
 }
 function endMode(reason) {
@@ -568,27 +573,30 @@ function modeTransition(pulledGold) {
   } else if (S.mode === "chance") {
     if (Math.random() < 0.12) setMode("super");
     else if (Math.random() < 0.22) {
-      addPopup(360, 210, "継続…！？", "#42a5f5", 40);
-      setTimeout(() => endMode("fall"), 500);
-    } else addPopup(360, 210, "継続！", "#42a5f5", 40);
+      addPopup(360, 210, "継続…！？", "#42a5f5", 44);
+      setTimeout(() => endMode("fall"), 650);
+    } else { addPopup(360, 210, "継続…！？", "#42a5f5", 44);
+      setTimeout(() => { if (S.mode === "chance") { flash("#42a5f5", 300); addPopup(360, 210, "継続！！", "#42a5f5", 52); sfx.fanfare(4); } }, 450); }
   } else if (S.mode === "super") {
     S.goldInSuper += pulledGold;
     els.modeBanner.textContent = MODE_LABEL.super + `（金毛 ${Math.min(5, S.goldInSuper)}/5）`;
     if (Math.random() < 0.05) { // スッキリ！
       S.irr = 0; S.mood = "happy"; S.moodUntil = performance.now() + 1600;
-      addPopup(360, 150, "スッキリ！！", "#5ee08a", 64);
+      flash("#5ee08a", 600); addPopup(360, 150, "スッキリ！！", "#5ee08a", 68);
       sfx.fanfare(10); burst(360, 250, 60);
     }
     if (S.goldInSuper >= 5) setMode("hyper");
     else if (Math.random() < 0.12) {
-      addPopup(360, 210, "継続…！？", "#ff7043", 40);
-      setTimeout(() => endMode("fall"), 500);
-    } else addPopup(360, 210, "継続！", "#ff7043", 40);
+      addPopup(360, 210, "継続…！？", "#ff7043", 44);
+      setTimeout(() => endMode("fall"), 650);
+    } else { addPopup(360, 210, "継続…！？", "#ff7043", 44);
+      setTimeout(() => { if (S.mode === "super") { flash("#ff7043", 300); addPopup(360, 210, "継続！！", "#ff7043", 52); sfx.fanfare(6); } }, 450); }
   } else if (S.mode === "hyper") {
     if (Math.random() < 0.10) {
-      addPopup(360, 210, "継続…！？", "#ff4081", 40);
-      setTimeout(() => endMode("fall"), 500);
-    } else addPopup(360, 210, "継続！", "#ff4081", 40);
+      addPopup(360, 210, "継続…！？", "#ff4081", 44);
+      setTimeout(() => endMode("fall"), 650);
+    } else { addPopup(360, 210, "継続…！？", "#ff4081", 44);
+      setTimeout(() => { if (S.mode === "hyper") { flash("#ff4081", 350); addPopup(360, 210, "継続！！", "#ff4081", 56); sfx.fanfare(8); } }, 450); }
   }
 }
 
@@ -640,9 +648,12 @@ function resolvePull(speed) {
       `<br>ノルマ（次は${needCount(k + 1)}本）以上抜くとムズムズは減るよ。`);
   } else if (bled || ko) {
     endMode("bleed");
-    const lost = S.pot;
-    S.pot = 0; S.streak = 0; S.stats.bleeds++;
-    S.hp -= ko ? 8 : 12; S.irr = Math.min(130, S.irr + 12);
+    const lost = Math.ceil(S.pot / 2);
+    S.pot = Math.floor(S.pot / 2); S.streak = 0; S.stats.bleeds++;
+    S.bleedCount++;
+    if (S.bleedCount >= 3) { S.hp = 0; S.hospital = true; } // 鼻血3回で病院送り
+    else S.hp -= ko ? 8 : 12;
+    S.irr = Math.min(130, S.irr + 12);
     S.mood = "bleed"; S.moodUntil = now + 1800;
     for (let i = 0; i < 26; i++) {
       S.bloodDrops.push({
@@ -651,11 +662,13 @@ function resolvePull(speed) {
       });
     }
     sfx.bleed();
-    addPopup(360, 300, ko ? "悶絶…！！" : "出血…！！", "#ff4d5e", 60);
+    addPopup(360, 300, S.hospital ? "鼻血出し過ぎ！！" : ko ? "悶絶…！！" : "出血…！！", "#ff4d5e", 60);
+    if (S.hospital) addPopup(360, 385, "🚑 病院へ運ばれた…", "#ff4d5e", 44);
     setRisk(
       (ko ? `痛み ${Math.round(pain)} で悶絶！` : `${speedWord}（出血率${Math.round(bleedP * 100)}%）で出血！`) +
-      (lost > 0 ? ` ポット <b>${fmt(lost)}点</b> が消えた…` : " ポットは空だったのが救い。") +
-      `<br>倍率は×1に戻った。次のノルマは${needCount(k + 1)}本。`
+      (lost > 0 ? ` ポットが半減して <b>${fmt(S.pot)}点</b> に…` : " ポットは空だったのが救い。") +
+      (S.hospital ? `<br><b>鼻血3回目！病院へ運ばれた…</b>`
+        : `<br>倍率は×1に戻った。鼻血あと${3 - S.bleedCount}回で病院。次のノルマは${needCount(k + 1)}本。`)
     );
   } else {
     S.pot += gain;
@@ -667,9 +680,12 @@ function resolvePull(speed) {
     S.mood = pain > 45 ? "pain" : "happy"; S.moodUntil = now + 1100;
     sfx.pop(n);
     if (S.streak >= 3) sfx.fanfare(S.streak);
-    const gainSize = gain >= 1e8 ? 64 : gain >= 1e6 ? 58 : gain >= 1e4 ? 52 : 46;
+    const gainSize = gain >= 1e8 ? 70 : gain >= 1e6 ? 62 : gain >= 1e4 ? 54 : 46;
     addPopup(360, 285, `+${fmt(gain)}点！`, "#ffd23f", gainSize);
-    setTimeout(() => { if (S.phase !== "over") addPopup(360, 365, `次は得点 ×${fmt(mult())}！`, "#ff9d5c", 44); }, 420);
+    if (gain >= 1e6) flash("#ffd23f", 500);
+    if (bleedP >= 0.2) addPopup(360, 150, "ドキドキ…セーフ！！", "#5ee08a", 40);
+    setTimeout(() => { if (S.phase !== "over")
+      addPopup(360, 370, `次は得点 ×${fmt(mult())}！`, S.streak >= 5 ? "#ff4081" : "#ff9d5c", S.streak >= 5 ? 60 : 50); }, 420);
     if (n >= 15) addPopup(360, 435, `${n}本一閃！`, "#ff9d5c", 36);
     setRisk(
       `${k}回目・${n}本抜けた！（${speedWord}）ポット <b>${fmt(S.pot)}点</b>。` +
@@ -723,7 +739,7 @@ function gameOver(voluntary) {
   S.mood = voluntary ? "happy" : "bleed"; S.moodUntil = performance.now() + 3000;
   sfx.over();
   updateHUD();
-  els.overTitle.textContent = voluntary ? "お疲れさま、鼻！" : "鼻、限界…！";
+  els.overTitle.textContent = S.hospital ? "🚑 病院へ運ばれた…" : voluntary ? "お疲れさま、鼻！" : "鼻、限界…！";
   els.finalScore.textContent = fmt(S.bank) + " 点";
   els.finalStats.innerHTML =
     `抜いた毛 ${S.stats.pulledHairs}本 ／ 挑戦 ${S.stats.pulls}回 ／ 出血 ${S.stats.bleeds}回<br>` +
@@ -824,6 +840,31 @@ function draw(now) {
   drawEffects(now);
   drawPullLine(now);
   drawPointer(now);
+  // モード中は常時きらめき (スーパー/ハイパー)
+  if ((S.mode === "super" || S.mode === "hyper") && S.phase !== "over") {
+    ctx.save();
+    for (let i = 0; i < 26; i++) {
+      const x = (i * 173 + now / (S.mode === "hyper" ? 6 : 11)) % W;
+      const y = (i * 271 + now / 9) % H;
+      ctx.globalAlpha = 0.35 + 0.35 * Math.sin(now / 160 + i);
+      ctx.fillStyle = S.mode === "hyper" ? `hsl(${(now / 8 + i * 40) % 360},95%,65%)` : "#ffd23f";
+      ctx.beginPath(); ctx.arc(x, y, S.mode === "hyper" ? 5 : 3.5, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+  }
+  // フラッシュ (突入/昇格/大得点)
+  if (S.flash && now < S.flash.until) {
+    const t = 1 - (S.flash.until - now) / S.flash.dur;
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, 0.55 * (1 - t));
+    ctx.fillStyle = S.flash.color;
+    ctx.fillRect(0, 0, W, H);
+    ctx.restore();
+  }
+}
+function flash(color, dur = 450) {
+  if (reducedMotion) return;
+  S.flash = { color, dur, until: performance.now() + dur };
 }
 function drawFace(now) {
   const mood = now < S.moodUntil ? S.mood : (S.phase === "grab" || S.phase === "pull" ? "focus" : "normal");
