@@ -1,0 +1,874 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>鼻毛一閃！倍々チャレンジ</title>
+<meta name="description" content="なぞって掴んで、下へ引いて抜く。多く掴むほど高得点、でも痛い・出血する。連続成功で倍々、確定するか、もう一回いくか。">
+<meta property="og:title" content="鼻毛一閃！倍々チャレンジ">
+<meta property="og:description" content="鼻毛を掴んで引いて抜くバカゲー。倍々に賭けるか、確定するか。">
+<meta property="og:type" content="website">
+<style>
+:root{
+  --bg:#171019; --card:#241826; --card2:#2e1f33; --ink:#fff6ec; --sub:#cbb8d6;
+  --acc:#ffd23f; --red:#ff4d5e; --green:#5ee08a; --line:#4a3554;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  background:radial-gradient(120% 90% at 50% 0%,#33203f 0%,var(--bg) 60%);
+  color:var(--ink);
+  font-family:"Hiragino Maru Gothic ProN","Hiragino Sans","Noto Sans JP",system-ui,sans-serif;
+  min-height:100dvh;
+}
+.wrap{max-width:560px;margin:0 auto;padding:10px 12px 28px}
+h1{
+  margin:6px 0 2px;text-align:center;font-size:clamp(1.5rem,6.4vw,2.1rem);letter-spacing:.02em;
+  text-shadow:0 3px 0 #7a2b3a,0 6px 18px rgba(0,0,0,.5);
+}
+h1 .issen{color:var(--acc)}
+.tagline{text-align:center;color:var(--sub);font-size:.86rem;margin:0 0 10px;line-height:1.6}
+.howto{display:flex;gap:6px;margin:0 0 10px}
+.howto div{
+  flex:1;background:var(--card);border:1px solid var(--line);border-radius:12px;
+  padding:7px 6px;text-align:center;font-size:.78rem;line-height:1.45;color:var(--sub)
+}
+.howto b{display:block;color:var(--ink);font-size:.86rem}
+.hud{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-bottom:6px}
+.hud .cell{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px 8px;text-align:center}
+.hud .lab{font-size:.68rem;color:var(--sub);letter-spacing:.08em}
+.hud .val{font-size:1.22rem;font-weight:800;line-height:1.25;font-variant-numeric:tabular-nums}
+.hud .pot .val{color:var(--acc)}
+.hud .mult .val{color:#ff9d5c}
+.bars{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px}
+.bar{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px 9px}
+.bar .lab{display:flex;justify-content:space-between;font-size:.7rem;color:var(--sub);margin-bottom:4px}
+.bar .track{height:10px;border-radius:6px;background:#140d18;overflow:hidden}
+.bar .fill{height:100%;border-radius:6px;transition:width .35s ease}
+#hpFill{background:linear-gradient(90deg,#ff4d5e,#ff9d5c)}
+#irrFill{background:linear-gradient(90deg,#b06ee0,#ff4d5e)}
+.stage{position:relative;border-radius:18px;overflow:hidden;border:2px solid var(--line);
+  box-shadow:0 14px 34px rgba(0,0,0,.45);background:#f7c9a0}
+canvas{display:block;width:100%;height:auto;touch-action:none;cursor:grab;
+  -webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+canvas.grabbing{cursor:grabbing}
+.risk{
+  min-height:2.6em;margin:8px 0 0;background:var(--card);border:1px solid var(--line);
+  border-radius:12px;padding:8px 12px;font-size:.88rem;line-height:1.55;text-align:center
+}
+.risk b{color:var(--acc)} .risk .danger{color:var(--red);font-weight:800}
+.risk .safe{color:var(--green);font-weight:800}
+.controls{display:flex;gap:8px;margin-top:10px}
+button{
+  font:inherit;font-weight:800;border:0;border-radius:14px;padding:14px 10px;cursor:pointer;
+  transition:transform .06s ease,filter .15s ease
+}
+button:active{transform:scale(.97)}
+button:disabled{opacity:.38;cursor:default;transform:none}
+#bankBtn{flex:1.5;background:linear-gradient(180deg,#ffe066,#ffb703);color:#3a2400;font-size:1.05rem;
+  box-shadow:0 5px 0 #9a6a00}
+#bankBtn:not(:disabled):hover{filter:brightness(1.06)}
+#endBtn{flex:1;background:var(--card2);color:var(--ink);border:1px solid var(--line)}
+.subcontrols{display:flex;align-items:center;gap:10px;margin-top:12px;color:var(--sub);font-size:.8rem}
+.subcontrols input[type=range]{flex:1;accent-color:var(--acc)}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-top:14px}
+.panel h2{margin:0 0 8px;font-size:1rem}
+.panel p{color:var(--sub);font-size:.86rem;line-height:1.75;margin:6px 0}
+ol.rank{margin:0;padding:0;list-style:none}
+ol.rank li{display:flex;gap:10px;align-items:baseline;padding:7px 4px;border-bottom:1px dashed var(--line);
+  font-variant-numeric:tabular-nums}
+ol.rank li:last-child{border-bottom:0}
+ol.rank .no{width:2.2em;font-weight:800;color:var(--acc)}
+ol.rank .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ol.rank .sc{font-weight:800}
+ol.rank .meta{color:var(--sub);font-size:.72rem}
+.rank-empty{color:var(--sub);font-size:.86rem}
+.overlay{
+  position:fixed;inset:0;background:rgba(12,6,16,.72);display:none;
+  align-items:center;justify-content:center;padding:16px;z-index:10
+}
+.overlay.show{display:flex}
+.sheet{background:var(--card);border:2px solid var(--line);border-radius:20px;max-width:440px;width:100%;
+  padding:20px;text-align:center;box-shadow:0 24px 60px rgba(0,0,0,.6)}
+.sheet h2{margin:0 0 4px;font-size:1.5rem}
+.sheet .final{font-size:2.6rem;font-weight:900;color:var(--acc);line-height:1.2;font-variant-numeric:tabular-nums}
+.sheet .stats{color:var(--sub);font-size:.86rem;line-height:1.8;margin:6px 0 12px}
+.sheet input[type=text]{
+  font:inherit;width:100%;padding:12px;border-radius:12px;border:1px solid var(--line);
+  background:#140d18;color:var(--ink);text-align:center;font-size:1.05rem;margin-bottom:10px
+}
+.sheet .row{display:flex;gap:8px}
+.sheet .row button{flex:1}
+#recordBtn{background:linear-gradient(180deg,#ffe066,#ffb703);color:#3a2400;box-shadow:0 4px 0 #9a6a00}
+#shareBtn{background:#000;color:#fff;border:1px solid #444}
+#againBtn{background:var(--card2);color:var(--ink);border:1px solid var(--line);width:100%;margin-top:8px}
+footer{text-align:center;color:var(--sub);font-size:.75rem;margin-top:18px;line-height:1.8}
+footer a{color:var(--acc)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>鼻毛<span class="issen">一閃！</span>倍々チャレンジ</h1>
+  <p class="tagline">多く掴むほど高得点。でも、痛いし出血する。<br>連続成功で倍々。確定するか、もう一回いくか。</p>
+
+  <div class="howto" aria-label="遊び方">
+    <div><b>① なぞって掴む</b>指・マウスで鼻毛をなぞると掴む</div>
+    <div><b>② 離すと放す</b>そのまま離せばノーリスクで放せる</div>
+    <div><b>③ 下へ引いて抜く</b>線を越えて一気に引くと抜ける</div>
+  </div>
+
+  <div class="hud">
+    <div class="cell"><div class="lab">確定スコア</div><div class="val" id="bankVal">0</div></div>
+    <div class="cell pot"><div class="lab">賭け金ポット</div><div class="val" id="potVal">0</div></div>
+    <div class="cell mult"><div class="lab">次の倍率</div><div class="val" id="multVal">×1</div></div>
+  </div>
+  <div class="bars">
+    <div class="bar"><div class="lab"><span>鼻HP</span><span id="hpNum">100</span></div>
+      <div class="track"><div class="fill" id="hpFill" style="width:100%"></div></div></div>
+    <div class="bar"><div class="lab"><span>鼻の炎症（リスク上昇）</span><span id="irrNum">0</span></div>
+      <div class="track"><div class="fill" id="irrFill" style="width:0%"></div></div></div>
+  </div>
+
+  <div class="stage">
+    <canvas id="game" width="720" height="900" aria-label="鼻毛抜きゲーム画面。ドラッグで鼻毛を掴み、下へ引いて抜きます"></canvas>
+  </div>
+
+  <div class="risk" id="riskBox">鼻毛をなぞって掴んでみよう。掴んだ本数とリスクがここに出るよ。</div>
+
+  <div class="controls">
+    <button id="bankBtn" disabled>💰 ポットを確定する</button>
+    <button id="endBtn">終了して記録</button>
+  </div>
+
+  <div class="subcontrols">
+    <label for="vol">🔊 音量</label>
+    <input type="range" id="vol" min="0" max="100" value="60" aria-label="音量">
+    <span id="bestVal"></span>
+  </div>
+
+  <section class="panel" aria-label="ランキング">
+    <h2>🏆 ランキング（この端末の記録）</h2>
+    <ol class="rank" id="rankList"></ol>
+    <p class="rank-empty" id="rankEmpty">まだ記録がないよ。最初の伝説になろう。</p>
+  </section>
+
+  <section class="panel">
+    <h2>駆け引きのヒント</h2>
+    <p><b>速く引く</b>と痛みは少ないけど、出血しやすい。<b>ゆっくり引く</b>と出血はしにくいけど、じわじわ痛くて得点が下がる。中くらいの速さが一番おいしい。</p>
+    <p>確定せずに続けるたび、得点は<b>×2、×4、×8…</b>と倍々になる。ただし鼻の炎症が進んで、出血リスクも倍々に近づいていく。出血したらポットは全部消える。</p>
+    <p>白い毛は高得点で痛みも少なめ。太い毛は高得点だけど痛い。金の毛を見たら、賭ける価値あり。</p>
+  </section>
+
+  <footer>
+    Created by Tosh1 ／ <a href="../">Auto Lab に戻る</a><br>
+    ※実際の鼻毛は抜くと感染症の危険があるので、抜くのはこのゲームの中だけにしよう。
+  </footer>
+</div>
+
+<div class="overlay" id="overOverlay" role="dialog" aria-modal="true" aria-labelledby="overTitle">
+  <div class="sheet">
+    <h2 id="overTitle">鼻、限界…！</h2>
+    <div class="final" id="finalScore">0</div>
+    <div class="stats" id="finalStats"></div>
+    <input type="text" id="nameInput" maxlength="12" placeholder="名前を入れて記録（12文字まで）" aria-label="ランキングに載せる名前">
+    <div class="row">
+      <button id="recordBtn">🏆 記録する</button>
+      <button id="shareBtn">𝕏 で自慢する</button>
+    </div>
+    <button id="againBtn">もう一回やる</button>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* ============================================================
+   鼻毛一閃！倍々チャレンジ
+   バランスはモンテカルロ・シミュレーションで調整済み:
+   - 5〜8本掴み・2〜3連続で確定が最善手付近
+   - 少量は安全だが低得点、大量は一発逆転だが出血率が跳ねる
+   - 倍率が上がるほど出血率も指数的に上がる (1.5^streak)
+   ============================================================ */
+const W = 720, H = 900;
+const PULL_LINE_Y = 735;      // この線を越えると「引く」フェーズ
+const PULL_DIST = 120;        // 線からさらに引く距離で抜ける
+const MAX_GRAB = 24;          // 指で掴める上限
+const BRUSH_R = 44;           // 指の表示半径(論理座標)。掴み判定は毛先34px以内
+const HAIR_COUNT = 44;
+const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+const $ = id => document.getElementById(id);
+const els = {
+  bank: $("bankVal"), pot: $("potVal"), mult: $("multVal"),
+  hpFill: $("hpFill"), hpNum: $("hpNum"), irrFill: $("irrFill"), irrNum: $("irrNum"),
+  risk: $("riskBox"), bankBtn: $("bankBtn"), endBtn: $("endBtn"),
+  rankList: $("rankList"), rankEmpty: $("rankEmpty"), best: $("bestVal"),
+  overlay: $("overOverlay"), overTitle: $("overTitle"),
+  finalScore: $("finalScore"), finalStats: $("finalStats"), name: $("nameInput"),
+};
+
+/* ---------- 音 (WebAudio 合成・音量スライダー必須) ---------- */
+let audioCtx = null, masterGain = null;
+const volSlider = $("vol");
+volSlider.value = localStorage.getItem("hanage_vol") ?? 60;
+volSlider.addEventListener("input", () => {
+  localStorage.setItem("hanage_vol", volSlider.value);
+  if (masterGain) masterGain.gain.value = volSlider.value / 100 * 0.5;
+});
+function ensureAudio() {
+  if (audioCtx) { if (audioCtx.state === "suspended") audioCtx.resume(); return; }
+  try {
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    masterGain = audioCtx.createGain();
+    masterGain.gain.value = volSlider.value / 100 * 0.5;
+    masterGain.connect(audioCtx.destination);
+  } catch (e) { /* 音なしでも遊べる */ }
+}
+function tone(freq, dur, type = "sine", vol = 0.6, slideTo = null, delay = 0) {
+  if (!audioCtx) return;
+  const t = audioCtx.currentTime + delay;
+  const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+  o.type = type; o.frequency.setValueAtTime(freq, t);
+  if (slideTo) o.frequency.exponentialRampToValueAtTime(Math.max(30, slideTo), t + dur);
+  g.gain.setValueAtTime(vol, t);
+  g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  o.connect(g).connect(masterGain);
+  o.start(t); o.stop(t + dur + 0.02);
+}
+const sfx = {
+  grab(n) { tone(500 + n * 45, 0.07, "triangle", 0.35); },
+  release() { tone(420, 0.12, "sine", 0.3, 240); },
+  pop(n) { tone(300, 0.16, "square", 0.25, 900); tone(880, 0.2, "triangle", 0.4, 1320, 0.05);
+           if (n >= 8) tone(1174, 0.3, "triangle", 0.4, 1760, 0.12); },
+  bleed() { tone(660, 0.5, "sawtooth", 0.3, 140); tone(990, 0.18, "square", 0.18, 990, 0.05);
+            tone(990, 0.18, "square", 0.18, 990, 0.3); },
+  bank() { [880, 1108, 1318, 1760].forEach((f, i) => tone(f, 0.22, "triangle", 0.4, null, i * 0.07)); },
+  slip() { tone(700, 0.18, "sine", 0.3, 300); },
+  over() { [523, 440, 349, 262].forEach((f, i) => tone(f, 0.35, "triangle", 0.4, null, i * 0.18)); },
+};
+
+/* ---------- 状態 ---------- */
+const TYPES = {
+  normal: { value: 10,  painW: 1.0, width: 3.2, color: "#2b2118" },
+  thick:  { value: 35,  painW: 1.7, width: 6.0, color: "#17100b" },
+  white:  { value: 60,  painW: 0.8, width: 3.2, color: "#f2ede2" },
+  gold:   { value: 300, painW: 1.0, width: 4.2, color: "#ffcf3f" },
+};
+let S; // ゲーム状態
+function newGame() {
+  S = {
+    bank: 0, pot: 0, streak: 0, hp: 100, irr: 0,
+    hairs: [], grabbed: new Set(), phase: "idle", // idle|grab|pull|anim|over
+    pointer: null, pullStart: null, mood: "normal", moodUntil: 0,
+    particles: [], flyHairs: [], popups: [], bloodDrops: [],
+    shake: 0, blinkAt: performance.now() + 2000, blinking: 0,
+    stats: { pulls: 0, pulledHairs: 0, bleeds: 0, maxStreak: 0, bestPull: 0, maxMult: 1 },
+    recorded: false,
+  };
+  for (let i = 0; i < HAIR_COUNT; i++) S.hairs.push(spawnHair(true));
+  updateHUD();
+  setRisk("鼻毛をなぞって掴んでみよう。掴んだ本数とリスクがここに出るよ。");
+}
+function spawnHair(initial = false) {
+  const side = Math.random() < 0.5 ? 0 : 1;
+  const cx = side ? 448 : 272, cy = 568;
+  const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random());
+  const rootX = cx + Math.cos(a) * r * 78;
+  const rootY = cy + Math.sin(a) * r * 30;
+  const dir = (side ? 1 : -1) * (0.2 + Math.random() * 0.85); // 外向きに垂れる
+  const len = 55 + Math.random() * 70;
+  const roll = Math.random();
+  let type = "normal";
+  if (roll < 0.012 && !S?.hairs.some(h => h.type === "gold" && h.alive)) type = "gold";
+  else if (roll < 0.082) type = "white";
+  else if (roll < 0.202) type = "thick";
+  return {
+    rootX, rootY, dir, len, type, alive: true,
+    curl: (Math.random() - 0.5) * 40,
+    sway: Math.random() * Math.PI * 2,
+    grow: initial ? 1 : 0, // 生え変わりアニメ
+  };
+}
+function hairTip(h, t) {
+  const swayX = Math.sin(t / 900 + h.sway) * 3;
+  return {
+    x: h.rootX + h.dir * h.len * 0.6 * h.grow + h.curl * h.grow + swayX,
+    y: h.rootY + h.len * h.grow,
+  };
+}
+
+/* ---------- バランス計算 (シミュレーション調整済みの式) ---------- */
+function grabStats() {
+  const hs = [...S.grabbed].map(i => S.hairs[i]).filter(h => h.alive);
+  const n = hs.length;
+  const effN = hs.reduce((s, h) => s + TYPES[h.type].painW, 0);
+  const value = hs.reduce((s, h) => s + TYPES[h.type].value, 0);
+  return { hs, n, effN, value };
+}
+function bleedChance(effN, speed) {
+  const base = (1.2 + Math.pow(effN, 1.6) * 0.26) / 100;
+  const speedF = 0.5 + speed / 600;
+  const streakF = Math.pow(1.5, S.streak);
+  const irrF = 1 + S.irr / 110;
+  return Math.min(0.95, base * speedF * streakF * irrF);
+}
+function painAmount(effN, speed) {
+  const speedF = Math.max(0.55, Math.min(1.55, 1.55 - speed / 900));
+  return Math.pow(effN, 1.35) * 1.1 * speedF * (1 + S.irr / 180);
+}
+function gainAmount(n, value, pain) {
+  const base = value + n * n * 2.2;
+  return Math.round(base * Math.max(0.2, 1 - pain / 130));
+}
+const mult = () => Math.pow(2, S.streak);
+
+/* ---------- HUD ---------- */
+function fmt(n) { return Math.round(n).toLocaleString("ja-JP"); }
+function updateHUD() {
+  els.bank.textContent = fmt(S.bank);
+  els.pot.textContent = fmt(S.pot);
+  els.mult.textContent = "×" + mult();
+  els.hpFill.style.width = Math.max(0, S.hp) + "%";
+  els.hpNum.textContent = Math.max(0, Math.ceil(S.hp));
+  els.irrFill.style.width = S.irr + "%";
+  els.irrNum.textContent = Math.round(S.irr);
+  els.bankBtn.disabled = !(S.pot > 0 && S.phase === "idle");
+  els.bankBtn.textContent = S.pot > 0
+    ? `💰 ${fmt(S.pot)}点を確定する（×1に戻る）`
+    : "💰 ポットを確定する";
+}
+function setRisk(html) { els.risk.innerHTML = html; }
+function riskPreview() {
+  const { n, effN, value } = grabStats();
+  if (n === 0) { setRisk("掴めてないよ。鼻の穴のあたりをなぞってみて。"); return; }
+  const slowB = bleedChance(effN, 200), fastB = bleedChance(effN, 900);
+  const midPain = painAmount(effN, 420);
+  const gain = gainAmount(n, value, midPain) * mult();
+  const danger = slowB > 0.3;
+  setRisk(
+    `<b>${n}本</b>掴んだ！ 予想得点 <b>${fmt(gain)}点</b>（×${mult()}）／ ` +
+    `出血リスク <span class="${danger ? "danger" : "safe"}">${Math.round(slowB * 100)}〜${Math.round(fastB * 100)}%</span>` +
+    `（速いほど危険）／ 痛み ${Math.round(midPain)}` +
+    (S.pot > 0 ? `<br>出血したらポット <b>${fmt(S.pot)}点</b> が消える…！` : "")
+  );
+}
+
+/* ---------- 入力 ---------- */
+function toLogical(e) {
+  const r = canvas.getBoundingClientRect();
+  return { x: (e.clientX - r.left) / r.width * W, y: (e.clientY - r.top) / r.height * H };
+}
+function distToSegment(p, a, b) {
+  const dx = b.x - a.x, dy = b.y - a.y;
+  const l2 = dx * dx + dy * dy || 1;
+  let t = ((p.x - a.x) * dx + (p.y - a.y) * dy) / l2;
+  t = Math.max(0, Math.min(1, t));
+  const x = a.x + t * dx, y = a.y + t * dy;
+  return Math.hypot(p.x - x, p.y - y);
+}
+canvas.addEventListener("pointerdown", e => {
+  if (e.button !== undefined && e.button !== 0) return;
+  if (S.phase !== "idle") return;
+  ensureAudio();
+  canvas.setPointerCapture(e.pointerId);
+  canvas.classList.add("grabbing");
+  S.phase = "grab";
+  S.pointer = toLogical(e);
+  S.grabbed.clear();
+  tryGrab(performance.now());
+  updateHUD();
+});
+canvas.addEventListener("pointermove", e => {
+  if (S.phase !== "grab" && S.phase !== "pull") return;
+  const p = toLogical(e);
+  S.pointer = p;
+  const now = performance.now();
+  if (S.phase === "grab") {
+    tryGrab(now);
+    const { n } = grabStats();
+    if (n > 0 && p.y > PULL_LINE_Y) {
+      S.phase = "pull";
+      S.pullStart = { y: p.y, t: now, maxY: p.y };
+      setRisk("引いてる…！ <b>中くらいの速さ</b>で一気に下まで！");
+    }
+  } else if (S.phase === "pull") {
+    S.pullStart.maxY = Math.max(S.pullStart.maxY, p.y);
+    if (p.y - S.pullStart.y >= PULL_DIST) {
+      const dt = Math.max(60, now - S.pullStart.t);
+      const speed = Math.max(80, Math.min(1400, PULL_DIST / dt * 1000));
+      resolvePull(speed);
+    }
+  }
+});
+function endPointer(cancelled) {
+  canvas.classList.remove("grabbing");
+  if (S.phase === "grab") {
+    const { n } = grabStats();
+    S.grabbed.clear(); S.phase = "idle"; S.pointer = null;
+    if (n > 0) { sfx.release(); setRisk(`${n}本、そっと放した。賢い。掴み直してOK。`); }
+    updateHUD();
+  } else if (S.phase === "pull") {
+    // 引き途中で離す = 滑って抜けない。炎症だけ進む
+    S.grabbed.clear(); S.phase = "idle"; S.pointer = null; S.pullStart = null;
+    S.irr = Math.min(100, S.irr + 6);
+    S.mood = "pain"; S.moodUntil = performance.now() + 700;
+    sfx.slip(); if (navigator.vibrate) navigator.vibrate(40);
+    setRisk("滑った！抜けなかったけど、鼻は少し炎症した…。");
+    updateHUD();
+  }
+}
+canvas.addEventListener("pointerup", () => endPointer(false));
+canvas.addEventListener("pointercancel", () => endPointer(true));
+canvas.addEventListener("lostpointercapture", () => {
+  if (S.phase === "grab" || S.phase === "pull") endPointer(true);
+});
+function tryGrab(now) {
+  if (!S.pointer) return;
+  let added = 0;
+  S.hairs.forEach((h, i) => {
+    if (!h.alive || h.grow < 0.6 || S.grabbed.has(i)) return;
+    if (S.grabbed.size >= MAX_GRAB) return;
+    const tip = hairTip(h, now);
+    if (Math.hypot(S.pointer.x - tip.x, S.pointer.y - tip.y) < 34 ||
+        distToSegment(S.pointer, { x: h.rootX, y: h.rootY }, tip) < 16) {
+      S.grabbed.add(i); added++;
+    }
+  });
+  if (added) { sfx.grab(S.grabbed.size); riskPreview(); }
+}
+
+/* ---------- 抜く解決 ---------- */
+function resolvePull(speed) {
+  const { hs, n, effN, value } = grabStats();
+  S.phase = "anim";
+  S.pointer = null; S.pullStart = null;
+  canvas.classList.remove("grabbing");
+  const pain = painAmount(effN, speed);
+  const bleedP = bleedChance(effN, speed);
+  const bled = Math.random() < bleedP;
+  const ko = pain >= 95;
+  const gain = gainAmount(n, value, pain) * mult();
+
+  // 抜けた毛のアニメーション
+  const now = performance.now();
+  hs.forEach(h => {
+    h.alive = false;
+    const tip = hairTip(h, now);
+    S.flyHairs.push({
+      x: tip.x, y: tip.y, vx: (Math.random() - 0.5) * 160, vy: 260 + Math.random() * 220,
+      rot: Math.random() * Math.PI, vr: (Math.random() - 0.5) * 9,
+      len: h.len, color: TYPES[h.type].color, width: TYPES[h.type].width, born: now,
+    });
+    setTimeout(() => { const nh = spawnHair(); Object.assign(h, nh); }, 900 + Math.random() * 1400);
+  });
+  S.grabbed.clear();
+  S.stats.pulls++; S.stats.pulledHairs += n;
+  S.irr = Math.min(100, S.irr + 6 + S.streak * 4 + pain / 12);
+  S.hp -= 1.2 + pain * 0.26 + S.streak * 0.8;
+  S.shake = reducedMotion ? 0 : Math.min(16, 3 + pain * 0.16);
+  if (navigator.vibrate) navigator.vibrate(bled ? [80, 40, 120] : Math.min(90, 20 + pain));
+
+  const speedWord = speed < 260 ? "ゆっくり" : speed < 620 ? "絶妙な速さ" : "速すぎ";
+  if (bled || ko) {
+    const lost = S.pot;
+    S.pot = 0; S.streak = 0; S.stats.bleeds++;
+    S.hp -= 16; S.irr = Math.min(100, S.irr + 15);
+    S.mood = "bleed"; S.moodUntil = now + 1800;
+    for (let i = 0; i < 26; i++) {
+      S.bloodDrops.push({
+        x: (Math.random() < 0.5 ? 272 : 448) + (Math.random() - 0.5) * 90,
+        y: 585, vy: 60 + Math.random() * 160, r: 3 + Math.random() * 6, born: now + i * 45,
+      });
+    }
+    sfx.bleed();
+    addPopup(360, 430, ko ? "悶絶…！！" : "出血…！！", "#ff4d5e", 54);
+    setRisk(
+      (ko ? `痛み ${Math.round(pain)} で悶絶！` : `${speedWord}（出血率${Math.round(bleedP * 100)}%）で出血！`) +
+      (lost > 0 ? ` ポット <b>${fmt(lost)}点</b> が消えた…` : " ポットは空だったのが救い。") +
+      `<br>倍率は×1に戻った。鼻HPに注意。`
+    );
+  } else {
+    S.pot += gain;
+    S.streak++;
+    S.stats.maxStreak = Math.max(S.stats.maxStreak, S.streak);
+    S.stats.maxMult = Math.max(S.stats.maxMult, mult());
+    S.stats.bestPull = Math.max(S.stats.bestPull, gain);
+    S.mood = pain > 45 ? "pain" : "happy"; S.moodUntil = now + 1100;
+    sfx.pop(n);
+    addPopup(360, 430, `+${fmt(gain)}`, "#ffd23f", 46);
+    if (n >= 10) addPopup(360, 490, `${n}本一閃！`, "#ff9d5c", 34);
+    setRisk(
+      `${n}本抜けた！（${speedWord}・痛み${Math.round(pain)}）ポット <b>${fmt(S.pot)}点</b>。` +
+      `<br>次は <b>×${mult()}</b>。確定するか、倍々に賭けるか…？`
+    );
+    burst(360, 600, n >= 8 ? 34 : 16);
+  }
+  updateHUD();
+  setTimeout(() => {
+    if (S.hp <= 0) return gameOver(false);
+    S.phase = "idle";
+    updateHUD();
+  }, 650);
+}
+function addPopup(x, y, text, color, size) {
+  S.popups.push({ x, y, text, color, size, born: performance.now() });
+}
+function burst(x, y, count) {
+  for (let i = 0; i < count; i++) {
+    const a = Math.random() * Math.PI * 2, v = 60 + Math.random() * 260;
+    S.particles.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 120,
+      r: 2.5 + Math.random() * 4, born: performance.now(),
+      color: ["#ffd23f", "#ff9d5c", "#5ee08a", "#fff6ec"][i % 4] });
+  }
+}
+
+/* ---------- 確定 / 終了 ---------- */
+els.bankBtn.addEventListener("click", () => {
+  if (S.pot <= 0 || S.phase !== "idle") return;
+  ensureAudio();
+  S.bank += S.pot;
+  const got = S.pot;
+  S.pot = 0; S.streak = 0;
+  S.irr = Math.max(0, S.irr - 6);
+  S.mood = "happy"; S.moodUntil = performance.now() + 900;
+  sfx.bank(); burst(360, 380, 26);
+  addPopup(360, 400, `確定 +${fmt(got)}`, "#5ee08a", 42);
+  setRisk(`<span class="safe">${fmt(got)}点を確定！</span> 倍率は×1に戻った。鼻も少し休まった。`);
+  updateHUD();
+});
+els.endBtn.addEventListener("click", () => {
+  if (S.phase === "over" || S.phase === "anim") return;
+  ensureAudio();
+  gameOver(true);
+});
+function gameOver(voluntary) {
+  if (!voluntary) { S.pot = 0; }        // HP切れ: ポットは消える
+  else { S.bank += S.pot; S.pot = 0; }   // 自分で終了: ポットも確定
+  S.phase = "over"; S.streak = 0;
+  S.mood = voluntary ? "happy" : "bleed"; S.moodUntil = performance.now() + 3000;
+  sfx.over();
+  updateHUD();
+  els.overTitle.textContent = voluntary ? "お疲れさま、鼻！" : "鼻、限界…！";
+  els.finalScore.textContent = fmt(S.bank) + " 点";
+  els.finalStats.innerHTML =
+    `抜いた毛 ${S.stats.pulledHairs}本 ／ 挑戦 ${S.stats.pulls}回 ／ 出血 ${S.stats.bleeds}回<br>` +
+    `最大倍率 ×${S.stats.maxMult} ／ 一撃最高 ${fmt(S.stats.bestPull)}点`;
+  els.name.value = localStorage.getItem("hanage_name") || "";
+  $("recordBtn").disabled = false;
+  $("recordBtn").textContent = "🏆 記録する";
+  els.overlay.classList.add("show");
+  setTimeout(() => els.name.focus(), 60);
+}
+
+/* ---------- ランキング (localStorage) ---------- */
+const RANK_KEY = "hanage_ranking_v1";
+function loadRanking() {
+  try { return JSON.parse(localStorage.getItem(RANK_KEY)) || []; } catch { return []; }
+}
+function renderRanking() {
+  const list = loadRanking();
+  els.rankList.innerHTML = "";
+  els.rankEmpty.style.display = list.length ? "none" : "";
+  list.forEach((r, i) => {
+    const li = document.createElement("li");
+    const medal = ["🥇", "🥈", "🥉"][i] || (i + 1) + "位";
+    li.innerHTML = `<span class="no">${medal}</span><span class="nm"></span>` +
+      `<span class="meta">×${r.maxMult}・${r.date}</span><span class="sc">${fmt(r.score)}点</span>`;
+    li.querySelector(".nm").textContent = r.name;
+    els.rankList.appendChild(li);
+  });
+  els.best.textContent = list.length ? `自己ベスト ${fmt(list[0].score)}点` : "";
+}
+$("recordBtn").addEventListener("click", () => {
+  if (S.recorded) return;
+  const name = (els.name.value.trim() || "名無しの鼻毛ハンター").slice(0, 12);
+  localStorage.setItem("hanage_name", name);
+  const list = loadRanking();
+  list.push({
+    name, score: S.bank, maxMult: S.stats.maxMult,
+    date: new Date().toLocaleDateString("ja-JP", { month: "numeric", day: "numeric" }),
+  });
+  list.sort((a, b) => b.score - a.score);
+  localStorage.setItem(RANK_KEY, JSON.stringify(list.slice(0, 10)));
+  S.recorded = true;
+  $("recordBtn").disabled = true;
+  $("recordBtn").textContent = "✅ 記録した！";
+  renderRanking();
+});
+$("shareBtn").addEventListener("click", () => {
+  const text = `「鼻毛一閃！倍々チャレンジ」で${fmt(S.bank)}点！最大×${S.stats.maxMult}まで賭けた。出血${S.stats.bleeds}回。\n#鼻毛一閃\nhttps://tosh1000950.github.io/auto-lab/hanage/`;
+  window.open("https://twitter.com/intent/tweet?text=" + encodeURIComponent(text), "_blank", "noopener");
+});
+$("againBtn").addEventListener("click", () => {
+  els.overlay.classList.remove("show");
+  newGame();
+});
+
+/* ---------- 描画 ---------- */
+function resize() {
+  const r = canvas.getBoundingClientRect();
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  canvas.width = Math.round(r.width * dpr);
+  canvas.height = Math.round(r.width * (H / W) * dpr);
+}
+window.addEventListener("resize", resize);
+
+function draw(now) {
+  const scale = canvas.width / W;
+  ctx.setTransform(scale, 0, 0, scale, 0, 0);
+  // 背景
+  const bg = ctx.createLinearGradient(0, 0, 0, H);
+  bg.addColorStop(0, "#ffe3c2"); bg.addColorStop(1, "#f7b98a");
+  ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+  // 集中線 (倍率が高いほど)
+  if (S.streak >= 2 && S.phase !== "over") {
+    ctx.save(); ctx.globalAlpha = Math.min(0.35, 0.1 + S.streak * 0.05);
+    ctx.strokeStyle = "#fff"; ctx.lineWidth = 3;
+    for (let i = 0; i < 24; i++) {
+      const a = i / 24 * Math.PI * 2 + now / 4000;
+      ctx.beginPath();
+      ctx.moveTo(360 + Math.cos(a) * 300, 470 + Math.sin(a) * 300);
+      ctx.lineTo(360 + Math.cos(a) * 520, 470 + Math.sin(a) * 520);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+  // シェイク
+  if (S.shake > 0.3) {
+    ctx.translate((Math.random() - 0.5) * S.shake, (Math.random() - 0.5) * S.shake);
+    S.shake *= 0.86;
+  }
+  drawFace(now);
+  drawHairs(now);
+  drawEffects(now);
+  drawPullLine(now);
+  drawPointer(now);
+}
+function drawFace(now) {
+  const mood = now < S.moodUntil ? S.mood : (S.phase === "grab" || S.phase === "pull" ? "focus" : "normal");
+  const irrT = S.irr / 100;
+  // 顔
+  ctx.fillStyle = "#ffd9b3";
+  ctx.beginPath(); ctx.ellipse(360, 450, 305, 385, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = "rgba(160,90,50,.35)"; ctx.lineWidth = 4; ctx.stroke();
+  // 耳
+  ctx.fillStyle = "#f7c79b";
+  [[58, 470], [662, 470]].forEach(([x, y]) => {
+    ctx.beginPath(); ctx.ellipse(x, y, 42, 66, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  });
+  // 頬の赤み (炎症)
+  if (irrT > 0.05) {
+    ctx.fillStyle = `rgba(255,90,90,${irrT * 0.35})`;
+    [[165, 565], [555, 565]].forEach(([x, y]) => {
+      ctx.beginPath(); ctx.ellipse(x, y, 78, 48, 0, 0, Math.PI * 2); ctx.fill();
+    });
+  }
+  // 眉
+  ctx.strokeStyle = "#4a3220"; ctx.lineWidth = 13; ctx.lineCap = "round";
+  const browLift = mood === "pain" || mood === "bleed" ? -16 : mood === "happy" ? 10 : 0;
+  const browTilt = mood === "pain" || mood === "bleed" ? 22 : 0;
+  ctx.beginPath(); ctx.moveTo(150, 238 - browLift); ctx.lineTo(285, 228 - browLift - browTilt); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(570, 238 - browLift); ctx.lineTo(435, 228 - browLift - browTilt); ctx.stroke();
+  // 目
+  const blinking = now < S.blinking;
+  if (now > S.blinkAt) { S.blinking = now + 130; S.blinkAt = now + 1600 + Math.random() * 2600; }
+  [[215, 300], [505, 300]].forEach(([x, y], idx) => {
+    if (mood === "pain" || mood === "bleed") { // >< 目
+      ctx.strokeStyle = "#33241a"; ctx.lineWidth = 11;
+      const d = idx === 0 ? 1 : -1;
+      ctx.beginPath();
+      ctx.moveTo(x - 34 * d, y - 26); ctx.lineTo(x + 26 * d, y); ctx.lineTo(x - 34 * d, y + 26);
+      ctx.stroke();
+    } else if (blinking || mood === "happy") {
+      ctx.strokeStyle = "#33241a"; ctx.lineWidth = 9;
+      ctx.beginPath(); ctx.arc(x, y + (mood === "happy" ? 8 : 0), 34, Math.PI * 1.08, Math.PI * 1.92, mood !== "happy");
+      if (mood !== "happy") { ctx.beginPath(); ctx.moveTo(x - 34, y); ctx.lineTo(x + 34, y); }
+      ctx.stroke();
+    } else {
+      ctx.fillStyle = "#fff";
+      ctx.beginPath(); ctx.ellipse(x, y, 44, 50, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = "rgba(120,70,40,.5)"; ctx.lineWidth = 3; ctx.stroke();
+      const lookY = mood === "focus" ? 20 : 4;
+      const lookX = S.pointer ? Math.max(-14, Math.min(14, (S.pointer.x - 360) / 18)) : 0;
+      ctx.fillStyle = "#33241a";
+      ctx.beginPath(); ctx.arc(x + lookX, y + lookY, 17, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#fff";
+      ctx.beginPath(); ctx.arc(x + lookX + 6, y + lookY - 6, 5.5, 0, Math.PI * 2); ctx.fill();
+    }
+  });
+  // 涙
+  if (mood === "bleed") {
+    ctx.fillStyle = "rgba(120,190,255,.85)";
+    [[215, 345], [505, 345]].forEach(([x, y]) => {
+      const fall = (now / 6) % 90;
+      ctx.beginPath(); ctx.ellipse(x - 30, y + fall, 8, 13, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(x + 30, y + (fall + 45) % 90, 8, 13, 0, 0, Math.PI * 2); ctx.fill();
+    });
+  }
+  // 鼻 (本体)
+  const noseRed = irrT;
+  ctx.fillStyle = `rgb(${247 + noseRed * 8},${183 - noseRed * 55},${140 - noseRed * 45})`;
+  ctx.beginPath(); ctx.ellipse(360, 505, 168, 128, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = "rgba(160,90,50,.45)"; ctx.lineWidth = 4; ctx.stroke();
+  // 鼻筋ハイライト
+  ctx.fillStyle = "rgba(255,255,255,.35)";
+  ctx.beginPath(); ctx.ellipse(330, 452, 52, 66, -0.35, 0, Math.PI * 2); ctx.fill();
+  // 鼻の穴
+  [[272, 568], [448, 568]].forEach(([x, y]) => {
+    const g = ctx.createRadialGradient(x, y - 8, 8, x, y, 92);
+    g.addColorStop(0, "#1d0f0c"); g.addColorStop(0.75, "#3a1d16"); g.addColorStop(1, "#6b3a2a");
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.ellipse(x, y, 88, 44, 0, 0, Math.PI * 2); ctx.fill();
+  });
+  // 口
+  ctx.strokeStyle = "#8a4a34"; ctx.lineWidth = 10; ctx.lineCap = "round";
+  ctx.beginPath();
+  if (mood === "happy") ctx.arc(360, 672, 62, Math.PI * 0.12, Math.PI * 0.88);
+  else if (mood === "pain" || mood === "bleed") {
+    ctx.ellipse(360, 716, 30, 40, 0, 0, Math.PI * 2);
+    ctx.fillStyle = "#7a3527"; ctx.fill();
+  } else if (mood === "focus") { ctx.moveTo(318, 712); ctx.lineTo(402, 712); }
+  else ctx.arc(360, 690, 46, Math.PI * 0.15, Math.PI * 0.85);
+  ctx.stroke();
+}
+function drawHairs(now) {
+  // 未掴み → 掴み の順に描く
+  const order = S.hairs.map((h, i) => i).sort((a, b) =>
+    (S.grabbed.has(a) ? 1 : 0) - (S.grabbed.has(b) ? 1 : 0));
+  for (const i of order) {
+    const h = S.hairs[i];
+    if (!h.alive) continue;
+    if (h.grow < 1) h.grow = Math.min(1, h.grow + 0.012);
+    const tip = hairTip(h, now);
+    const grabbed = S.grabbed.has(i);
+    let tx = tip.x, ty = tip.y;
+    if (grabbed && S.pointer) {
+      const pull = S.phase === "pull" ? 0.92 : 0.55;
+      tx = tip.x + (S.pointer.x - tip.x) * pull;
+      ty = tip.y + (S.pointer.y - tip.y) * pull;
+    }
+    const mx = (h.rootX + tx) / 2 + h.curl * 0.7;
+    const my = (h.rootY + ty) / 2;
+    const t = TYPES[h.type];
+    if (grabbed) { // ハイライト
+      ctx.strokeStyle = "rgba(255,210,63,.75)";
+      ctx.lineWidth = t.width + 6; ctx.lineCap = "round";
+      ctx.beginPath(); ctx.moveTo(h.rootX, h.rootY);
+      ctx.quadraticCurveTo(mx, my, tx, ty); ctx.stroke();
+    }
+    if (h.type === "gold") { // 金の毛は光る
+      ctx.save();
+      ctx.shadowColor = "#ffcf3f"; ctx.shadowBlur = 16 + Math.sin(now / 160) * 7;
+      ctx.strokeStyle = t.color; ctx.lineWidth = t.width; ctx.lineCap = "round";
+      ctx.beginPath(); ctx.moveTo(h.rootX, h.rootY);
+      ctx.quadraticCurveTo(mx, my, tx, ty); ctx.stroke();
+      ctx.restore();
+    } else {
+      ctx.strokeStyle = t.color; ctx.lineWidth = t.width; ctx.lineCap = "round";
+      ctx.beginPath(); ctx.moveTo(h.rootX, h.rootY);
+      ctx.quadraticCurveTo(mx, my, tx, ty); ctx.stroke();
+    }
+  }
+}
+function drawPullLine(now) {
+  const active = S.phase === "grab" && S.grabbed.size > 0;
+  ctx.save();
+  ctx.setLineDash([16, 12]);
+  ctx.strokeStyle = active ? "#ff4d5e" : "rgba(120,60,40,.4)";
+  ctx.lineWidth = active ? 5 : 3;
+  ctx.beginPath(); ctx.moveTo(24, PULL_LINE_Y); ctx.lineTo(W - 24, PULL_LINE_Y); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.font = "700 25px 'Hiragino Maru Gothic ProN','Noto Sans JP',sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillStyle = active ? "#c81e2e" : "rgba(120,60,40,.55)";
+  const label = S.phase === "pull" ? "そのまま下へ…！" :
+    active ? "▼ ここを越えて引くと抜く！" : "▼ 引くライン";
+  ctx.fillText(label, 360, PULL_LINE_Y + 40);
+  // 引く進捗
+  if (S.phase === "pull" && S.pointer) {
+    const prog = Math.min(1, (S.pointer.y - S.pullStart.y) / PULL_DIST);
+    ctx.fillStyle = "rgba(255,77,94,.9)";
+    ctx.fillRect(24, PULL_LINE_Y + 56, (W - 48) * prog, 14);
+    ctx.strokeStyle = "rgba(120,60,40,.5)"; ctx.lineWidth = 2;
+    ctx.strokeRect(24, PULL_LINE_Y + 56, W - 48, 14);
+  }
+  ctx.restore();
+}
+function drawPointer(now) {
+  if (!S.pointer || (S.phase !== "grab" && S.phase !== "pull")) return;
+  const { n } = grabStats();
+  ctx.save();
+  ctx.strokeStyle = n > 0 ? "rgba(255,160,40,.95)" : "rgba(90,60,40,.6)";
+  ctx.lineWidth = 4;
+  ctx.beginPath(); ctx.arc(S.pointer.x, S.pointer.y, BRUSH_R * 0.72, 0, Math.PI * 2); ctx.stroke();
+  ctx.fillStyle = "rgba(255,255,255,.25)";
+  ctx.beginPath(); ctx.arc(S.pointer.x, S.pointer.y, BRUSH_R * 0.72, 0, Math.PI * 2); ctx.fill();
+  if (n > 0) {
+    ctx.font = "900 40px 'Hiragino Maru Gothic ProN','Noto Sans JP',sans-serif";
+    ctx.textAlign = "center";
+    ctx.lineWidth = 7; ctx.strokeStyle = "#fff6ec";
+    ctx.strokeText(n + "本", S.pointer.x, S.pointer.y - BRUSH_R * 0.72 - 14);
+    ctx.fillStyle = n >= 14 ? "#ff4d5e" : "#e07b00";
+    ctx.fillText(n + "本", S.pointer.x, S.pointer.y - BRUSH_R * 0.72 - 14);
+  }
+  ctx.restore();
+}
+function drawEffects(now) {
+  // 飛ぶ毛
+  S.flyHairs = S.flyHairs.filter(f => now - f.born < 1100);
+  for (const f of S.flyHairs) {
+    const dt = (now - f.born) / 1000;
+    const x = f.x + f.vx * dt, y = f.y + f.vy * dt + 320 * dt * dt;
+    ctx.save(); ctx.translate(x, y); ctx.rotate(f.rot + f.vr * dt);
+    ctx.globalAlpha = Math.max(0, 1 - dt / 1.1);
+    ctx.strokeStyle = f.color; ctx.lineWidth = f.width; ctx.lineCap = "round";
+    ctx.beginPath(); ctx.moveTo(0, -f.len / 2);
+    ctx.quadraticCurveTo(10, 0, 0, f.len / 2); ctx.stroke();
+    ctx.restore();
+  }
+  // 血
+  S.bloodDrops = S.bloodDrops.filter(d => now - d.born < 1600);
+  for (const d of S.bloodDrops) {
+    if (now < d.born) continue;
+    const dt = (now - d.born) / 1000;
+    const y = d.y + d.vy * dt + 260 * dt * dt;
+    ctx.fillStyle = "rgba(200,20,40,.88)";
+    ctx.beginPath(); ctx.ellipse(d.x, y, d.r * 0.75, d.r * 1.25, 0, 0, Math.PI * 2); ctx.fill();
+  }
+  // パーティクル
+  S.particles = S.particles.filter(p => now - p.born < 850);
+  for (const p of S.particles) {
+    const dt = (now - p.born) / 1000;
+    ctx.globalAlpha = Math.max(0, 1 - dt / 0.85);
+    ctx.fillStyle = p.color;
+    ctx.beginPath();
+    ctx.arc(p.x + p.vx * dt, p.y + p.vy * dt + 380 * dt * dt, p.r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  // ポップアップ
+  S.popups = S.popups.filter(p => now - p.born < 1250);
+  for (const p of S.popups) {
+    const dt = (now - p.born) / 1000;
+    ctx.save();
+    ctx.globalAlpha = dt < 0.85 ? 1 : Math.max(0, 1 - (dt - 0.85) / 0.4);
+    ctx.font = `900 ${p.size}px 'Hiragino Maru Gothic ProN','Noto Sans JP',sans-serif`;
+    ctx.textAlign = "center";
+    ctx.lineWidth = 9; ctx.strokeStyle = "rgba(60,25,10,.85)";
+    const y = p.y - dt * 74;
+    ctx.strokeText(p.text, p.x, y);
+    ctx.fillStyle = p.color; ctx.fillText(p.text, p.x, y);
+    ctx.restore();
+  }
+}
+function loop(now) { draw(now); requestAnimationFrame(loop); }
+
+/* ---------- 起動 ---------- */
+resize();
+newGame();
+renderRanking();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
