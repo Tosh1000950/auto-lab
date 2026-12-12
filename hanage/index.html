@@ -412,7 +412,7 @@ function updateHUD() {
   els.mult.textContent = "×" + mult();
   els.hpFill.style.width = Math.max(0, S.hp) + "%";
   els.hpNum.textContent = Math.max(0, Math.ceil(S.hp));
-  els.hpLab.textContent = "鼻HP　鼻血 " + "●".repeat(S.bleedCount) + "○".repeat(Math.max(0, 3 - S.bleedCount)) + "（3回で病院）";
+  els.hpLab.innerHTML = "鼻HP　鼻血 " + '<span style="color:#ff4d5e">' + "●".repeat(S.bleedCount) + "</span>" + "○".repeat(Math.max(0, 3 - S.bleedCount));
   els.irrFill.style.width = S.irr + "%";
   els.irrNum.textContent = Math.round(S.irr);
   els.bankBtn.disabled = !(S.pot > 0 && S.phase === "idle");
