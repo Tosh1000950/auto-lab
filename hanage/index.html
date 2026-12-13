@@ -2,6 +2,14 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
+<!-- Google tag (gtag.js) -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-ZY9E6YLPBM"></script>
+<script>
+window.dataLayer = window.dataLayer || [];
+function gtag(){ dataLayer.push(arguments); }
+gtag('js', new Date());
+gtag('config', 'G-ZY9E6YLPBM');
+</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>鼻毛一閃！倍々チャレンジ</title>
 <meta name="description" content="なぞって掴んで、下へ引いて抜く。多く掴むほど高得点、でも痛い・出血する。連続成功で倍々、確定するか、もう一回いくか。">
@@ -959,7 +967,7 @@ async function postOnlineScore(name) {
       { name, score: S.bank, maxMult: S.stats.maxMult, pulls: S.pullCount });
   }
 }
-$("recordBtn").addEventListener("click", () => {
+$("recordBtn").addEventListener("click", () => { if (window.gtag) gtag("event", "score_record", { version: CHANCE_VER ? "chance" : "normal", score: S.bank, pulls: S.pullCount, max_mult: S.stats.maxMult });
   if (S.recorded) return;
   const name = (els.name.value.trim() || "名無しの鼻毛ハンター").slice(0, 12);
   localStorage.setItem("hanage_name", name);
@@ -976,7 +984,7 @@ $("recordBtn").addEventListener("click", () => {
   renderRanking();
   postOnlineScore(name);
 });
-$("shareBtn").addEventListener("click", () => {
+$("shareBtn").addEventListener("click", () => { if (window.gtag) gtag("event", "share_x", { version: CHANCE_VER ? "chance" : "normal", score: S.bank });
   const text = `「鼻毛一閃！倍々チャレンジ${CHANCE_VER ? "（チャンスゾーンあり）" : ""}」で${fmt(S.bank)}点！${S.pullCount}回目まで行って最大×${fmt(S.stats.maxMult)}。出血${S.stats.bleeds}回。\n#鼻毛一閃\nhttps://tosh1000950.github.io/auto-lab/hanage/`;
   window.open("https://twitter.com/intent/tweet?text=" + encodeURIComponent(text), "_blank", "noopener");
 });
@@ -1306,7 +1314,7 @@ function loop(now) { draw(now); requestAnimationFrame(loop); }
 resize();
 $("verNormal").classList.toggle("on", !CHANCE_VER);
 $("verChance").classList.toggle("on", CHANCE_VER);
-$("startBtn").addEventListener("click", () => {
+$("startBtn").addEventListener("click", () => { if (window.gtag) gtag("event", "game_start", { version: CHANCE_VER ? "chance" : "normal" });
   ensureAudio();
   $("startOverlay").classList.remove("show");
   resize();
